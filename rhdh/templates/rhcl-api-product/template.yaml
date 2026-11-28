@@ -190,7 +190,7 @@ spec:
       required: [repoUrl, gitopsMode]
       properties:
         repoUrl:
-          title: Destino no GitHub
+          title: Destino no GitLab
           type: string
           ui:field: RepoUrlPicker
           ui:options:
