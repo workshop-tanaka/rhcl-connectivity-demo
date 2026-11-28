@@ -70,10 +70,13 @@ grava a sessão no cluster, e o `tenant.sh` lê de lá a de cada participante.
 
 - Para um participante diferente da turma: `FOCO=rhcl bash scripts/tenant.sh
   showroom user7` (`FOCO=` vazio pede a completa).
-- **A sessão `rhcl` muda também o ambiente:** o cluster sobe sem Service
-  Mesh, com o Gateway do provedor nativo do OpenShift, e cada participante
-  ganha a esteira da fase 5 (ver a seção 3b do [TURMA.md](TURMA.md)). As
-  sessões `ossm` e `rhsi` por enquanto só mudam o menu.
+- **Na turma, a sessão `rhcl` mudava também o ambiente:** o cluster subia sem
+  Service Mesh, com o Gateway do provedor nativo, e cada participante ganhava
+  a esteira da fase 5 (seção 3b do [TURMA.md](TURMA.md)). **Na instância
+  única isso acabou** (2026-11-28): o ambiente é a demo completa em qualquer
+  sessão, `FOCO` não chega ao `provision.sh`, e a esteira sobe para o único
+  participante com `provision.sh esteira` (projeto `rhcl/esteira/ambiente`,
+  Application `esteira-local`, namespace `esteira-ci`), dentro do Job.
 - Não sei se o formulário do item no RHDP deixa passar um valor de chart. Num
   cluster já criado, o valor entra pelo `Application`:
   `oc patch application field-content -n openshift-gitops --type=merge -p
