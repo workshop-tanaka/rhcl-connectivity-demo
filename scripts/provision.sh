@@ -1749,7 +1749,15 @@ st_cicd() {
   # que ja puxou muita coisa, o limite anonimo do Docker Hub aparece como
   # ImagePullBackOff, e nao como erro de manifest -- se um dos dois nao subir,
   # `oc describe pod` antes de suspeitar do YAML.
-  if _has_crd clusters.postgresql.cnpg.io; then
+  # SEM_CADEIA=1: so o Tekton (a pipeline valida-policies, que a esteira do
+  # workshop usa). Nexus e SonarQube sao a cadeia de suprimento do template 5
+  # do golden path -- junto com o ACS da etapa 'security' --, e no workshop em
+  # cluster dedicado ficam desligados ate o Modulo 5 existir na pratica
+  # (decisao de 2026-11-28, workshop.cadeia). Medido no dcrth: a cadeia
+  # inteira reserva ~1/4 da camada de demo e uns 15 min de Job.
+  if [[ "${SEM_CADEIA:-0}" == "1" ]]; then
+    _log "SEM_CADEIA=1: Nexus e SonarQube ficam de fora (so o Tekton)"
+  elif _has_crd clusters.postgresql.cnpg.io; then
     _apply platform-reference/cicd
     _rollout nexus cicd
     _rollout sonarqube cicd
