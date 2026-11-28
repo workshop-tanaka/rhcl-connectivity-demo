@@ -22,6 +22,13 @@
 # O UH e o mais vendavel dos dois: o Envoy tirou a instancia de circulacao
 # sozinho, por baseEjectionTime, depois de contar erros consecutivos. Isso e
 # resiliencia acontecendo, nao simulada.
+#
+# PORem ele depende do destino FALHAR: a ejecao conta 5xx vindos do pod, e com
+# os pods do discounts saos a rajada so produz UO (o overflow e decisao local
+# do proxy de quem chama). Em tres rajadas de 40 concorrentes no 27zfm
+# (2026-11-28, OSSM 3.5, cluster dedicado) nao apareceu nenhum UH; o Thanos
+# confirmou. A parte 2.3 do workshop diz isso ao participante, e so promete o
+# UH junto com uma falha real do destino (ex.: demo.sh falha).
 # ===========================================================================
 apiVersion: networking.istio.io/v1
 kind: DestinationRule
