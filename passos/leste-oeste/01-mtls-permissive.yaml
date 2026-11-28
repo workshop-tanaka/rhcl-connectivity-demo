@@ -1,0 +1,22 @@
+# PASSO 1 da parte "A borda nao e a unica fronteira": o CONTRASTE. A mesma
+# PeerAuthentication que base/mesh/ declara em STRICT, aqui em PERMISSIVE: o
+# proxy do lado servidor passa a ACEITAR texto claro, alem de mTLS.
+#
+# Com isto aplicado, a sonda sem sidecar (um pod fora do Service Mesh) chega a
+# completar a conexao e recebe um HTTP 403 -- quem recusa e a
+# AuthorizationPolicy, porque um cliente sem certificado nao tem identidade
+# nenhuma a apresentar. O passo 2 volta ao STRICT, e a mesma sonda nem chega
+# a falar HTTP.
+#
+# Sem selector, vale para TODOS os workloads de travel-agency. E uma edicao
+# de plataforma: a aplicacao nao sabe que isto mudou.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: travel-agency-mtls
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  mtls:
+    mode: PERMISSIVE

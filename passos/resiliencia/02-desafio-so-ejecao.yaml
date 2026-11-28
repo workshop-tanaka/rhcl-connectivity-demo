@@ -1,0 +1,37 @@
+# DESAFIO da parte "Circuit breaker": SO a segunda metade -- o
+# outlierDetection, sem connectionPool.
+#
+# Com o passo 1 os 503 vinham da fila: uma conexao e uma pendente, e o resto
+# da rajada recusado pelo proxy de quem chama, com a flag UO. Aqui a fila
+# volta ao tamanho padrao e so fica a regra de ejecao: um pod que devolver um
+# 5xx sai de circulacao por 30 s. Mas os pods do discounts estao saos -- e,
+# sem fila cheia, ninguem produz o 5xx que a ejecao espera. A mesma rajada de
+# 40 chamadas passa inteira.
+#
+# E a prova de que os 503 do passo 1 eram decisao do proxy de quem chama, e
+# nao falha do discounts: a ejecao protege de um destino que FALHA, a fila
+# protege de um chamador que EXAGERA. Sao defesas para problemas diferentes.
+#
+# Desfazer: oc apply -f base/mesh/destinationrule-discounts.yaml
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: discounts
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/nota: "sobreposicao temporaria da parte 'resiliencia' -- o estado normal e base/mesh/destinationrule-discounts.yaml"
+spec:
+  host: discounts.travel-agency.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 1
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 100
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2

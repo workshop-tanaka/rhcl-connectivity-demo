@@ -1,0 +1,51 @@
+# PASSO 1 da parte "Circuit breaker": a DestinationRule do discounts com um
+# trafficPolicy -- as duas metades do circuit breaker do Service Mesh. E o
+# mesmo arquivo de platform-reference/mesh/destinationrule-discounts-circuitbreaker.yaml.
+#
+# OS NUMEROS SAO ABSURDOS DE PROPOSITO. maxConnections: 1 com
+# http1MaxPendingRequests: 1 nao e configuracao de producao -- e o que faz o
+# circuit breaker abrir em segundos, com 40 requisicoes concorrentes, no tempo
+# de um exercicio. Em producao estes numeros saem de teste de carga.
+#
+# O que cada metade produz. A prova esta no response_flag do proxy, nao no
+# codigo HTTP -- os dois sao 503:
+#
+#   connectionPool     -> 503 com flag UO  (upstream overflow: recusou por fila)
+#   outlierDetection   -> 503 com flag UH  (no healthy upstream: EJETOU o pod)
+#
+# Com os pods do discounts saos so o UO aparece: os 503 da fila sao decisao
+# local do proxy de quem chama, e a ejecao conta erros que o DESTINO devolve.
+# O UH e o que se veria quando um pod passasse a responder 5xx de verdade.
+#
+# Os subsets continuam aqui: a DestinationRule e um objeto so, e aplicar este
+# arquivo SUBSTITUI o de base/mesh/. Desfazer e reaplicar aquele:
+#   oc apply -f base/mesh/destinationrule-discounts.yaml
+# A ejecao expira sozinha em baseEjectionTime (30 s).
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: discounts
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/nota: "sobreposicao temporaria da parte 'resiliencia' -- o estado normal e base/mesh/destinationrule-discounts.yaml"
+spec:
+  host: discounts.travel-agency.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 1
+      http:
+        http1MaxPendingRequests: 1
+        maxRequestsPerConnection: 1
+    outlierDetection:
+      consecutive5xxErrors: 1
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 100
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2

@@ -1,0 +1,34 @@
+# DESAFIO da parte "A borda nao e a unica fronteira": a mesma
+# AuthorizationPolicy de base/mesh/authorizationpolicy-discounts.yaml, com UM
+# principal a mais -- o ServiceAccount 'default', que e o do travels.
+#
+# No estado base so os quatro vendedores (cars, flights, hotels, insurances,
+# que rodam com o SA 'discount-access-sa') podem chamar o discounts; o travels
+# recebe 403 'RBAC: access denied' do proxy do discounts. Com esta linha a
+# mais, o travels passa a receber 200 -- sem reiniciar pod nenhum e sem mudar
+# uma linha de aplicacao.
+#
+# O principal e o SPIFFE ID que o mTLS provou (trust domain 'cluster.local'):
+# nao e IP, nao e header, nao e label de pod. Por isso esta policy depende do
+# STRICT do passo 2: sem mTLS nao ha principal para comparar.
+#
+# Desfazer: oc apply -f base/mesh/authorizationpolicy-discounts.yaml
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: discounts-only-sellers
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  selector:
+    matchLabels:
+      app: discounts
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/travel-agency/sa/discount-access-sa
+              # a linha do desafio: o SA do travels
+              - cluster.local/ns/travel-agency/sa/default

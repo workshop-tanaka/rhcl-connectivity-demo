@@ -1,0 +1,38 @@
+# PASSO 1 da parte "A promocao acontecendo, ao vivo": o VirtualService do
+# discounts com 75% na v1 e 25% na v2.
+#
+# O primeiro passo da promocao: a v2 sai dos 10% do estado base e passa a
+# receber um quarto do trafego. Os dois pods ja estavam de pe -- o binario da
+# v2 nao muda, o que muda e quanto chega nele.
+#
+# O resto do objeto nao muda: timeout e retries sao os mesmos de
+# base/mesh/virtualservice-discounts.yaml. Promover uma versao e trocar dois
+# numeros no mesmo arquivo em que mora a resiliencia da rota -- e quem decide
+# esses numeros nao e quem escreveu o codigo.
+#
+# Desfazer (voltar ao 90/10): oc apply -f base/mesh/virtualservice-discounts.yaml
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: discounts
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  hosts:
+    - discounts.travel-agency.svc.cluster.local
+  http:
+    - route:
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v1
+          weight: 75
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v2
+          weight: 25
+      timeout: 3s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx,reset,connect-failure

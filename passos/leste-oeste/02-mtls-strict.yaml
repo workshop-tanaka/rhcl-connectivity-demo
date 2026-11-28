@@ -1,0 +1,22 @@
+# PASSO 2 da parte "A borda nao e a unica fronteira": mTLS obrigatorio no
+# namespace inteiro -- o estado que base/mesh/peerauthentication-strict.yaml
+# declara, e o estado base deste ambiente.
+#
+# A partir daqui um pod sem sidecar nao consegue mais falar com nenhum dos
+# servicos de travel-agency: o proxy do lado servidor exige certificado de
+# cliente emitido pela CA do Service Mesh, e derruba a conexao antes de
+# qualquer HTTP (o curl sai com exit=56, sem codigo de resposta).
+#
+# O que isto NAO quebra: o Gateway prod-web (e um gateway do Istio, apresenta
+# certificado como qualquer sidecar), o scrape do Prometheus (porta 15020,
+# isenta por construcao) e as probes do kubelet (reescritas para a 15021).
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: travel-agency-mtls
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  mtls:
+    mode: STRICT

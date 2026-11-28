@@ -1,0 +1,45 @@
+# PASSO 3 da parte "A borda nao e a unica fronteira": a divisao 90/10 entre
+# as duas versoes do discounts -- o mesmo VirtualService de
+# base/mesh/virtualservice-discounts.yaml.
+#
+# ANTES deste objeto o Service faz round-robin cego entre discounts-v1 e
+# discounts-v2: os dois pods ja estao de pe e cada um recebe ~50% do trafego,
+# sem ninguem ter decidido isso. DEPOIS: 10% na v2. O Kubernetes so sabe
+# balancear por pod, e "quantos pods de cada versao" e uma unidade grosseira
+# demais para decidir exposicao. Aqui a proporcao e declarada e independe de
+# replicas.
+#
+# Nao procure a versao na resposta: v1 e v2 sao a MESMA imagem e devolvem o
+# mesmo corpo. A divisao aparece no contador do proxy de cada pod
+# (bash scripts/traffic.sh mesh-split) e no grafo do Kiali.
+#
+# Os subsets v1 e v2 que este arquivo cita sao da DestinationRule 'discounts',
+# que continua no cluster: o subset e propriedade do destino, o peso e decisao
+# de roteamento.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: discounts
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  hosts:
+    - discounts.travel-agency.svc.cluster.local
+  http:
+    - route:
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v1
+          weight: 90
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v2
+          weight: 10
+      # timeout e retries moram no MESMO arquivo que o peso: quem decide a
+      # exposicao da versao e quem decide a resiliencia da rota.
+      timeout: 3s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx,reset,connect-failure

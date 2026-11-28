@@ -1,0 +1,38 @@
+# PASSO 3 da parte "A promocao acontecendo, ao vivo": o VirtualService do
+# discounts com 25% na v1 e 75% na v2.
+#
+# A v2 passa a ser a maioria. Se algo estivesse errado nela, este e o passo
+# em que o painel do Grafana e o grafo do Kiali mostrariam -- e voltar e
+# aplicar o arquivo anterior.
+#
+# O resto do objeto nao muda: timeout e retries sao os mesmos de
+# base/mesh/virtualservice-discounts.yaml. Promover uma versao e trocar dois
+# numeros no mesmo arquivo em que mora a resiliencia da rota -- e quem decide
+# esses numeros nao e quem escreveu o codigo.
+#
+# Desfazer (voltar ao 90/10): oc apply -f base/mesh/virtualservice-discounts.yaml
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: discounts
+  namespace: travel-agency
+  annotations:
+    rhcl.demo/autor: Sandro Tanaka
+spec:
+  hosts:
+    - discounts.travel-agency.svc.cluster.local
+  http:
+    - route:
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v1
+          weight: 25
+        - destination:
+            host: discounts.travel-agency.svc.cluster.local
+            subset: v2
+          weight: 75
+      timeout: 3s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx,reset,connect-failure
