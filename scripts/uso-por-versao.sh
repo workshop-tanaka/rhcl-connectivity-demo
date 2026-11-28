@@ -22,6 +22,9 @@
 set -uo pipefail
 
 NS_APP="${NS_APP:-travel-agency}"
+# as chaves de parceiro (Secrets com kuadrant.io/plan-id) moram em kuadrant-system
+# na demo e no cluster dedicado; na turma ficavam no namespace do participante
+NS_CHAVES="${NS_CHAVES:-kuadrant-system}"
 NS_GW="${NS_GW:-ingress-gateway}"
 JANELA="${JANELA:-5m}"
 PROM="https://thanos-querier.openshift-monitoring.svc:9092/api/v1/query"
@@ -35,17 +38,17 @@ oc whoami >/dev/null 2>&1 || { echo "sem sessao no cluster" >&2; exit 1; }
 
 _host() { oc get httproute travels-versoes -n "$NS_APP" -o jsonpath='{.spec.hostnames[0]}' 2>/dev/null; }
 
-# a chave de um parceiro, pelo plano: so o perfil Infra le Secret de chave
+# a chave de um parceiro, pelo plano, lida do Secret em NS_CHAVES
 _chave() { # <plano> <trecho do nome>
-  oc get secret -n "$NS_APP" -l "kuadrant.io/plan-id=$1" -o name 2>/dev/null | grep -- "$2" | head -1 \
-    | xargs -r oc get -n "$NS_APP" -o jsonpath='{.data.api_key}' 2>/dev/null | base64 -d 2>/dev/null
+  oc get secret -n "$NS_CHAVES" -l "kuadrant.io/plan-id=$1" -o name 2>/dev/null | grep -- "$2" | head -1 \
+    | xargs -r oc get -n "$NS_CHAVES" -o jsonpath='{.data.api_key}' 2>/dev/null | base64 -d 2>/dev/null
 }
 
 cmd_trafego() {
   local h a g i n
   h="$(_host)"; [[ -n "$h" ]] || { _warn "a rota travels-versoes nao existe -- aplique passos/versoes/01-v2-ao-lado.yaml"; return 1; }
   a="$(_chave free acme)"; g="$(_chave gold globex)"; i="$(_chave silver initech)"
-  [[ -n "$a" && -n "$g" && -n "$i" ]] || { _warn "nao li as chaves de API (o perfil Dev nao le Secret: rode na aba Terminal Infra)"; return 1; }
+  [[ -n "$a" && -n "$g" && -n "$i" ]] || { _warn "nao li as chaves de API em $NS_CHAVES (Secrets com kuadrant.io/plan-id)"; return 1; }
   # tres por rodada fica dentro do plano free (3 a cada 10 s): a tabela mostra uso, nao 429
   for n in 1 2; do
     for _ in 1 2 3; do
