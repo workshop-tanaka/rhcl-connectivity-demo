@@ -1,3 +1,7 @@
+# Service DO APP: seleciona so por 'app', entao cobre todas as versoes. E o host
+# que o Service Mesh conhece (DestinationRule/VirtualService em 52-53, grafo do
+# Kiali, quem chama de dentro). A BORDA nao passa por ele: a HTTPRoute aponta
+# para o Service da versao (13-service-v1.yaml) -- ver la o porque.
 apiVersion: v1
 kind: Service
 metadata:

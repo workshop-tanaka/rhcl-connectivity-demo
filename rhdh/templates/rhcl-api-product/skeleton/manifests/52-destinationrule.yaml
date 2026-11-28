@@ -1,7 +1,9 @@
 {%- if values.canaryReady -%}
 # ===========================================================================
-# DestinationRule -- nomeia os subsets. E metade do canary; a outra e o
-# VirtualService ao lado.
+# DestinationRule -- nomeia os subsets. E metade do canary LESTE-OESTE (quem
+# chama de dentro do Service Mesh); a outra e o VirtualService ao lado. O
+# canary da BORDA nao passa por aqui: e o peso dos backendRefs da HTTPRoute
+# (20-httproute.yaml), que o Gateway obedece.
 #
 # Hoje existe so a v1, e este arquivo NAO muda trafego nenhum: ele declara que
 # existem grupos e como distingui-los (o label 'version', que o Deployment ja

@@ -1,9 +1,10 @@
 # ===========================================================================
 # v2 do servico -- sobe ao lado da v1, nao no lugar dela.
 #
-# O label 'version: v2' e o que a DestinationRule usa para nomear o subset. Sem
-# ele o pod entra no mesmo balde da v1 e nao ha canary nenhum: o Service
-# seleciona por 'app' e faria round-robin cego entre as duas versoes.
+# O label 'version: v2' e o que o Service da v2 (13b-service-v2.yaml) seleciona
+# e o que a DestinationRule usa para nomear o subset. Sem ele o pod entra no
+# mesmo balde da v1 e nao ha canary nenhum: o Service do app seleciona por
+# 'app' e faria round-robin cego entre as duas versoes.
 # ===========================================================================
 apiVersion: apps/v1
 kind: Deployment

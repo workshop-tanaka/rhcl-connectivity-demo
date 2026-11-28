@@ -2,7 +2,11 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: ${{ values.name }}
-  description: ${{ values.description }}
+  # '| dump' poe aspas e escapa: a descricao e texto livre do formulario, e
+  # um ': ' no meio ("Reservas: a API...") quebrava o YAML -- o passo
+  # 'Registrar no catalogo' falhava com 400 YAMLParseError depois de o
+  # projeto e a Application ja terem nascido. Medido em 2026-11-28.
+  description: ${{ values.description | dump }}
   annotations:
     # Proveniencia: qual template criou este componente (rastreio do golden path).
     backstage.io/source-template: template:default/rhcl-app-com-cadeia

@@ -7,7 +7,9 @@
 # ausente, ela some sem erro. Os dois modos de falha sao silenciosos de
 # maneiras diferentes.
 site_name: ${{ values.name }}
-site_description: ${{ values.description }}
+# '| dump' pelo mesmo motivo do catalog-info.yaml: texto livre com ': ' quebra o
+# YAML e a aba Docs falha no build.
+site_description: ${{ values.description | dump }}
 
 docs_dir: docs
 

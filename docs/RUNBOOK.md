@@ -580,16 +580,17 @@ em questão usa:
 | --- | --- |
 | **1. API como produto** | o produtor cria o projeto inteiro |
 | **2. Assinar uma API** | o consumidor pede a chave, por pull request |
-| **3. Publicar uma v2** | o dia 2: canary, também por pull request |
+| **3. Publicar uma v2** | o dia 2: canary, também por pull request — o peso vai nos `backendRefs` da `HTTPRoute` (o Gateway não lê `VirtualService`; medido 57/43 com só o VS em 75/25) |
 
 Abra o **1** e preencha nome, domínio de apps e imagem — o resto tem default. Ao
 submeter, o template cria um repositório **público** no GitHub com:
 
 ```
-manifests/  00 namespace já no Service Mesh        10-12 workload com SA própria
-            20 HTTPRoute no prod-web        30 AuthPolicy    31 PlanPolicy
+manifests/  00 namespace já no Service Mesh        10-13 workload com SA própria
+                                                  (12 Service do app, 13 Service da v1)
+            20 HTTPRoute no prod-web -> Service da v1   30 AuthPolicy    31 PlanPolicy
             40 APIProduct                   50 mTLS  51 quem pode chamar
-            52-53 subsets e pesos (canary pronto)
+            52-53 subsets e pesos leste-oeste (canary pronto)
 consumers/  as assinaturas entram aqui (template 2)
 gitops/     Application do Argo             openapi.yaml  verify.sh
 ```

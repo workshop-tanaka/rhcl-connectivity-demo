@@ -1,6 +1,10 @@
 {%- if values.canaryReady -%}
 # ===========================================================================
-# VirtualService -- 100% na v1 hoje, e o lugar onde o canary acontece amanha.
+# VirtualService -- 100% na v1 hoje, e o lugar onde o canary LESTE-OESTE
+# acontece amanha: vale para quem chama ${{ values.name }} de dentro do Service
+# Mesh, de sidecar para sidecar. O GATEWAY NAO LE ESTE ARQUIVO -- ele roteia
+# pela HTTPRoute, e o peso da borda e o dos backendRefs dela (20-httproute.yaml).
+# Medido em 2026-11-28: VirtualService em 75/25 e a borda em 57/43.
 #
 # TIMEOUT E RETRIES sao config de producao que a aplicacao nao declara e passa a
 # ter de graca. Mas NAO tente demonstra-los com fault injection: os dois testes

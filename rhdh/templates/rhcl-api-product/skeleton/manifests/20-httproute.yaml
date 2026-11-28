@@ -25,6 +25,13 @@
 # O label 'app' nao e lido por nenhum controlador do Kuadrant. Serve ao portal:
 # e por ele que o RHDH liga esta rota (e as policies abaixo) ao componente na
 # aba Kubernetes.
+# ---------------------------------------------------------------------------
+# O BACKEND E O SERVICE DA VERSAO (${{ values.name }}-v1), nao o Service do app.
+# E aqui que um canary na borda acontece: a HTTPRoute aceita varios backendRefs
+# e divide o trafego por 'weight' (weight / soma dos weights -- Gateway API).
+# O template rhcl-api-canary acrescenta o segundo backendRef, com o Service da
+# v2, e muda os dois pesos por pull request. O VirtualService (53) NAO e lido
+# pelo Gateway: so vale de sidecar para sidecar. Ver 13-service-v1.yaml.
 # ===========================================================================
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -46,10 +53,10 @@ spec:
     - backendRefs:
         - group: ""
           kind: Service
-          name: ${{ values.name }}
+          name: ${{ values.name }}-v1
           namespace: ${{ values.namespace }}
           port: ${{ values.port }}
-          weight: 1
+          weight: 100
       matches:
         - path:
             type: PathPrefix

@@ -1,0 +1,54 @@
+# ===========================================================================
+# HTTPRoute -- ${{ values.weightV1 }}/${{ values.weightV2 }} entre v1 e v2, NA BORDA.
+#
+# E AQUI que o canary de uma API publicada pelo Gateway acontece. O Gateway do
+# Connectivity Link roteia pela HTTPRoute, e a HTTPRoute divide o trafego entre
+# backendRefs por 'weight': a proporcao e weight / soma dos weights (Gateway
+# API), um Service por versao (13-service-v1.yaml e 13b-service-v2.yaml).
+#
+# O VirtualService (53) carrega os MESMOS pesos, mas vale para outro caminho:
+# quem chama ${{ values.name }} de dentro do Service Mesh, de sidecar para
+# sidecar. O Gateway nao o le. Medido em 2026-11-28 (cluster 27zfm): so o
+# VirtualService em 75/25 e a borda media 57/43 -- round-robin do Service.
+#
+# As policies anexadas a esta rota (AuthPolicy, PlanPolicy, APIProduct) nao
+# mudam: o targetRef e a HTTPRoute, e a autenticacao e o limite acontecem no
+# Gateway ANTES de escolher o backend. Trocar os pesos nao reabre a porta.
+#
+# O resto do arquivo e identico ao que o template 1 gerou: o Argo aplica com
+# server-side apply, e um campo que faltasse aqui seria REMOVIDO da rota.
+# ===========================================================================
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ${{ values.name }}
+  namespace: ${{ values.namespace }}
+  labels:
+    app: ${{ values.name }}
+    service: ${{ values.name }}
+spec:
+  hostnames:
+    - ${{ values.hostname }}
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: prod-web
+      namespace: ingress-gateway
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ${{ values.name }}-v1
+          namespace: ${{ values.namespace }}
+          port: ${{ values.port }}
+          weight: ${{ values.weightV1 }}
+        - group: ""
+          kind: Service
+          name: ${{ values.name }}-v2
+          namespace: ${{ values.namespace }}
+          port: ${{ values.port }}
+          weight: ${{ values.weightV2 }}
+      matches:
+        - path:
+            type: PathPrefix
+            value: /

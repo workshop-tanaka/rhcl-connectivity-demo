@@ -1,0 +1,29 @@
+# ===========================================================================
+# Service DA VERSAO v2 -- o segundo backend da HTTPRoute.
+#
+# Par do 13-service-v1.yaml que o template 1 criou: seleciona 'app' +
+# 'version: v2', entao so os pods da v2 (11b-deployment-v2.yaml) entram nele.
+# E ele que aparece como segundo backendRef em 20-httproute.yaml, com o peso
+# que o formulario pediu. Sem um Service por versao o Gateway nao tem como
+# dividir: a HTTPRoute so conhece Services, e um Service que selecione as duas
+# versoes faz round-robin cego entre os pods.
+# ===========================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${{ values.name }}-v2
+  namespace: ${{ values.namespace }}
+  labels:
+    app: ${{ values.name }}
+    app.kubernetes.io/name: ${{ values.name }}
+    version: v2
+spec:
+  type: ClusterIP
+  selector:
+    app: ${{ values.name }}
+    version: v2
+  ports:
+    - name: http
+      port: ${{ values.port }}
+      targetPort: ${{ values.port }}
+      protocol: TCP

@@ -5,9 +5,10 @@ metadata:
   title: 3. Publicar uma v2 — canary por pull request
   description: >-
     O dia 2 do golden path. Sobe a v2 do servico ao lado da v1 e desloca uma
-    fracao do trafego para ela pelo VirtualService do Service Mesh -- proporcao
-    declarada, independente do numero de replicas. Vai como pull request: a
-    mudanca de exposicao passa por revisao, como codigo.
+    fracao do trafego para ela pelo peso dos backendRefs da HTTPRoute -- o que
+    o Gateway obedece -- e pelo VirtualService, para quem chama de dentro do
+    Service Mesh. Proporcao declarada, independente do numero de replicas. Vai
+    como pull request: a mudanca de exposicao passa por revisao, como codigo.
   tags:
     - rhcl
     - service-mesh
@@ -22,7 +23,7 @@ spec:
 
   parameters:
     - title: Qual servico
-      required: [name, namespace, port, repoUrl]
+      required: [name, namespace, port, appsDomain, repoUrl]
       properties:
         name:
           title: Nome do servico
@@ -37,6 +38,19 @@ spec:
           title: Porta
           type: integer
           default: 8000
+        appsDomain:
+          title: Dominio de apps do cluster
+          type: string
+          description: >-
+            O mesmo que o template 1 recebeu: o hostname da HTTPRoute e
+            <nome>.<dominio>, e este template REESCREVE a HTTPRoute (e o peso
+            dos backendRefs dela). Descubra com:
+            oc get ingresses.config cluster -o jsonpath='{.spec.domain}'
+          pattern: '^apps\.[a-z0-9.-]+$'
+          # SEM default, pelo mesmo motivo do template 1: um default fixo
+          # sobrevive a troca de cluster e gera uma rota Accepted=False com
+          # tudo verde no Argo. Campo obrigatorio vazio e um erro visivel.
+          ui:placeholder: apps.cluster-xxxxx.dyn.redhatworkshops.io
         repoUrl:
           title: Repositorio do servico
           type: string
@@ -88,8 +102,9 @@ spec:
           type: string
           description: >-
             Pode ser a MESMA imagem da v1. Nesta demo isso e ate util: prova que
-            a divisao acontece no Service Mesh e nao no payload -- so o Kiali e a
-            metrica istio_requests_total{destination_version} mostram a diferenca.
+            a divisao acontece no Gateway e nao no payload -- so o Kiali e a
+            metrica istio_requests_total do sidecar de cada versao mostram a
+            diferenca.
           default: quay.io/kuadrant/authorino-examples:talker-api
         replicasV2:
           title: Replicas da v2
@@ -99,9 +114,10 @@ spec:
           title: Percentual de trafego para a v2
           type: integer
           description: >-
-            O ponto do ato: sem VirtualService o Service faz round-robin cego e
-            a v2 receberia ~50% so por existir um pod. Aqui a proporcao e
-            declarada e independe de replicas.
+            O ponto do ato: sem peso, o Service faz round-robin cego e a v2
+            receberia ~50% so por existir um pod. Aqui a proporcao e declarada
+            nos backendRefs da HTTPRoute (borda) e no VirtualService
+            (leste-oeste), e independe de replicas.
           default: 10
 
   steps:
@@ -114,6 +130,10 @@ spec:
           name: ${{ parameters.name }}
           namespace: ${{ parameters.namespace }}
           port: ${{ parameters.port }}
+          appsDomain: ${{ parameters.appsDomain }}
+          # A HTTPRoute e reescrita inteira (server-side apply): o hostname tem
+          # de ser o mesmo que o template 1 montou, <nome>.<dominio>.
+          hostname: ${{ parameters.name }}.${{ parameters.appsDomain }}
           imageV2: ${{ parameters.imageV2 }}
           replicasV2: ${{ parameters.replicasV2 }}
           weightV2: ${{ parameters.weightV2 }}
@@ -147,18 +167,41 @@ spec:
           | peso | ${{ 100 - parameters.weightV2 }}% | ${{ parameters.weightV2 }}% |
           | imagem | (inalterada) | `${{ parameters.imageV2 }}` |
 
-          Arquivos: `manifests/11b-deployment-v2.yaml` (novo),
+          **Qual peso vale onde.** O mesmo número está em dois objetos, e cada um
+          governa um caminho:
+
+          | arquivo | quem obedece |
+          | --- | --- |
+          | `manifests/20-httproute.yaml` — dois `backendRefs` com `weight` | o **Gateway**: tudo o que entra pela borda (`https://${{ parameters.name }}.${{ parameters.appsDomain }}`) |
+          | `manifests/53-virtualservice.yaml` — dois `destination` com `weight` | os **sidecars**: quem chama `${{ parameters.name }}` de dentro do Service Mesh |
+
+          O Gateway roteia pela `HTTPRoute` e não lê `VirtualService`; por isso
+          o canary de uma API de borda é o peso dos `backendRefs`, um `Service`
+          por versão (`manifests/13b-service-v2.yaml`, novo, par do
+          `13-service-v1.yaml`). As policies da rota (`AuthPolicy`,
+          `PlanPolicy`) continuam valendo: o `targetRef` é a `HTTPRoute`, e
+          autenticação e limite acontecem antes da escolha do backend.
+
+          Arquivos: `manifests/11b-deployment-v2.yaml` e
+          `manifests/13b-service-v2.yaml` (novos); `manifests/20-httproute.yaml`,
           `manifests/52-destinationrule.yaml` e `manifests/53-virtualservice.yaml`
-          (pesos).
+          (pesos e subsets).
 
           **Como conferir depois do merge** — não pelo corpo da resposta, que é
-          idêntico se as duas versões forem a mesma imagem:
+          idêntico se as duas versões forem a mesma imagem: conte no sidecar de
+          cada versão (o `istio-proxy` do OSSM 3 não tem `curl`; `pilot-agent`
+          fala com o Envoy por dentro).
 
           ```bash
           # Kiali: Graph -> Versioned app graph, namespace ${{ parameters.namespace }}
-          # ou o número:
-          oc exec -n ${{ parameters.namespace }} deploy/${{ parameters.name }} -c istio-proxy -- \
-            curl -s localhost:15000/stats/prometheus | grep destination_version
+          # ou o número, por versão:
+          for d in ${{ parameters.name }} ${{ parameters.name }}-v2; do
+            printf '%-20s ' "$d"
+            oc exec -n ${{ parameters.namespace }} deploy/$d -c istio-proxy -- \
+              pilot-agent request GET stats/prometheus \
+              | grep '^istio_requests_total' | grep 'reporter="destination"' \
+              | awk '{n+=$NF} END {print n+0}'
+          done
           ```
 
           ⚠️ Não tente exercitar o `retry`/`timeout` desta rota com fault

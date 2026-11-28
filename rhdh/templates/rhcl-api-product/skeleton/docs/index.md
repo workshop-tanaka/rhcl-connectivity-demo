@@ -38,7 +38,8 @@ por IP, e por plano contratado.
 | Borda | `APIProduct` | o que o catálogo publica |
 | Service Mesh | `PeerAuthentication` | quem pode falar (mTLS) |
 | Service Mesh | `AuthorizationPolicy` | quem pode falar com este serviço |
-| Service Mesh | `VirtualService` | para qual versão vai o tráfego |
+| Gateway API | `HTTPRoute` (`backendRefs` com `weight`) | para qual versão vai o tráfego que entra pela borda |
+| Service Mesh | `VirtualService` | para qual versão vai o tráfego de quem chama de dentro do Service Mesh |
 
 Nenhuma dessas regras está no código da aplicação. Trocar de plano, abrir a API
 para um novo chamador interno ou mover tráfego para uma v2 é mudar YAML neste

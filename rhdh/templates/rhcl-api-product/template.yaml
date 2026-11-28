@@ -7,8 +7,9 @@ metadata:
     Golden path completo: cria o namespace ja no Service Mesh, o workload com
     ServiceAccount proprio, a rota no Gateway compartilhado, as policies do RHCL
     (AuthPolicy + PlanPolicy), o APIProduct do developer portal e o par
-    leste-oeste do Service Mesh (mTLS STRICT + AuthorizationPolicy + canary
-    pronto). Publica no GitLab e entrega ao Argo CD.
+    leste-oeste do Service Mesh (mTLS STRICT + AuthorizationPolicy). A rota ja
+    aponta para um Service por versao: canary pronto, por peso na HTTPRoute.
+    Publica no GitLab e entrega ao Argo CD.
   tags:
     - rhcl
     - kuadrant
@@ -180,9 +181,11 @@ spec:
           title: Ja declarar subsets e VirtualService (v1 100%)
           type: boolean
           description: >-
-            Nao muda o trafego hoje; deixa a rota pronta para o template de
-            canary mudar peso por pull request, e adiciona timeout e retry que a
-            aplicacao nao declara.
+            O par LESTE-OESTE: vale para quem chama o servico de dentro do
+            Service Mesh, e adiciona timeout e retry que a aplicacao nao
+            declara. Nao muda o trafego hoje. O canary da BORDA nao depende
+            disto -- e o peso dos backendRefs da HTTPRoute, e o Service por
+            versao que o torna possivel e criado sempre.
           default: true
 
     # -----------------------------------------------------------------------

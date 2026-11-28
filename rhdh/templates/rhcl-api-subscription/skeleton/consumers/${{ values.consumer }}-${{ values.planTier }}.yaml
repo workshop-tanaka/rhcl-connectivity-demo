@@ -11,12 +11,16 @@
 # -- e o Secret esta onde o Authorino procura, que e o namespace DELE
 # (allNamespaces: false na AuthPolicy da rota).
 #
-# O SECRET NAO ESTA NESTE ARQUIVO, de proposito: ele guarda a credencial. Crie
-# antes do merge (o comando esta na descricao do pull request) ou deixe o
-# controlador cunhar o dele na aprovacao.
+# O SECRET VEM JUNTO, logo abaixo do APIKey -- nao ha nada a criar a mao. O
+# merge ja poe a chave no cluster, e ela ja abre a API: o Secret carrega os
+# rotulos que a AuthPolicy da rota seleciona (app + apiproduct) e o plano
+# (kuadrant.io/plan-id). A aprovacao em Connectivity Link -> API Key Approvals
+# fecha o REGISTRO: o APIKey sai de Pending e o controlador cunha o Secret
+# dele, com o plano em annotation -- que a leitura defensiva do PlanPolicy
+# tambem aceita.
 #
-# ENQUANTO PENDENTE, isto e inofensivo: o controlador nao toca no Secret
-# referenciado ate a aprovacao. Verificado com snapshot antes/depois.
+# ENQUANTO PENDENTE, o controlador nao toca no Secret referenciado. Verificado
+# com snapshot antes/depois.
 # ===========================================================================
 apiVersion: devportal.kuadrant.io/v1alpha1
 kind: APIKey
@@ -36,11 +40,12 @@ spec:
     name: ${{ values.apiName }}
     namespace: ${{ values.apiNamespace }}
   planTier: ${{ values.planTier }}
-  useCase: >-
-    ${{ values.useCase }}
+  # '| dump' poe aspas e escapa: o caso de uso e um textarea, e uma segunda
+  # linha ou um ': ' no texto quebrariam o YAML sem aspas.
+  useCase: ${{ values.useCase | dump }}
   requestedBy:
     userId: ${{ values.consumer }}
-    email: ${{ values.email }}
+    email: ${{ values.email | dump }}
   secretRef:
     name: apikey-${{ values.consumer }}-${{ values.apiName }}
 ---

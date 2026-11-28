@@ -1,16 +1,23 @@
 # ===========================================================================
-# VirtualService -- ${{ values.weightV1 }}/${{ values.weightV2 }} entre v1 e v2.
+# VirtualService -- ${{ values.weightV1 }}/${{ values.weightV2 }} entre v1 e v2, LESTE-OESTE.
 #
-# ANTES: o Service seleciona por 'app' e faz round-robin cego -- com um pod de
-# cada versao, a v2 receberia ~50% do trafego so por existir. DEPOIS:
+# Vale para quem chama ${{ values.name }}.${{ values.namespace }}.svc de DENTRO
+# do Service Mesh, de sidecar para sidecar. O Gateway NAO le este arquivo: o
+# trafego da borda e dividido pelos pesos dos backendRefs da HTTPRoute
+# (20-httproute.yaml), que carregam os mesmos numeros. Medido em 2026-11-28:
+# so com o VirtualService em 75/25, a borda media 57/43.
+#
+# ANTES: o Service do app seleciona por 'app' e faz round-robin cego -- com um
+# pod de cada versao, a v2 receberia ~50% do trafego so por existir. DEPOIS:
 # ${{ values.weightV2 }}%, declarados, independentes do numero de replicas. O
 # Kubernetes so sabe balancear por pod, e "quantos pods de cada versao" e uma
 # unidade grosseira demais para decidir exposicao.
 #
 # COMO OBSERVAR: Kiali em 'Versioned app graph' (duas arestas, com percentual em
-# cada uma) ou istio_requests_total{destination_version=...}. Se as duas versoes
-# forem a mesma imagem, o corpo da resposta e identico e nao ha como contar a
-# divisao pelo payload.
+# cada uma) ou istio_requests_total no sidecar de cada versao (pilot-agent
+# request GET stats/prometheus -- o istio-proxy do OSSM 3 nao tem curl). Se as
+# duas versoes forem a mesma imagem, o corpo da resposta e identico e nao ha
+# como contar a divisao pelo payload.
 # ===========================================================================
 apiVersion: networking.istio.io/v1
 kind: VirtualService

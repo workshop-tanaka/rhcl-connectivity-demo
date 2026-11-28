@@ -730,9 +730,9 @@ de uma API:
 
 | | O que cria | Como entrega |
 | --- | --- | --- |
-| **1. API como produto** | namespace já no Service Mesh, workload com SA própria, HTTPRoute no `prod-web`, `AuthPolicy`, `PlanPolicy`, `APIProduct`, mTLS `STRICT`, `AuthorizationPolicy` e o par `DestinationRule`/`VirtualService` | repositório novo no GitHub |
-| **2. Assinar uma API** | o `APIKey` do developer portal, em `consumers/` | *pull request* |
-| **3. Publicar uma v2** | a v2 ao lado da v1 e o peso no `VirtualService` | *pull request* |
+| **1. API como produto** | namespace já no Service Mesh, workload com SA própria e um `Service` por versão, HTTPRoute no `prod-web`, `AuthPolicy`, `PlanPolicy`, `APIProduct`, mTLS `STRICT`, `AuthorizationPolicy` e o par `DestinationRule`/`VirtualService` | repositório novo no GitLab do cluster |
+| **2. Assinar uma API** | o `APIKey` do developer portal (com o `Secret`), em `consumers/` | *pull request* |
+| **3. Publicar uma v2** | a v2 ao lado da v1 (`Deployment` + `Service`) e o peso nos `backendRefs` da `HTTPRoute` — o que o Gateway obedece; o `VirtualService` leva o mesmo peso para quem chama de dentro do Service Mesh | *pull request* |
 
 > *"A policy nasce com o serviço, em vez de virar um ticket para a plataforma
 > depois."*
@@ -745,6 +745,15 @@ navegador e sem pedir nada instalado na máquina de ninguém.
 > Se o link não estiver lá, o Dev Spaces não está instalado neste cluster: o
 > `setup-catalog.sh` omite o item em vez de publicar um destino morto. Instale
 > com `oc apply -f platform-reference/devspaces/` e republique o catálogo.
+
+> **Onde o peso vale.** O Gateway do Connectivity Link roteia pela `HTTPRoute`
+> e **não lê** `VirtualService`: medido no 27zfm (2026-11-28), um
+> `VirtualService` em 75/25 deixava a borda em 57/43 — round-robin do
+> `Service`. Por isso o template 3 muda o `weight` dos dois `backendRefs` da
+> `HTTPRoute` (um `Service` por versão); o `VirtualService` fica para o
+> tráfego leste-oeste, com o mesmo número. As policies da rota não mudam —
+> o `targetRef` é a `HTTPRoute`, e autenticação e limite acontecem antes da
+> escolha do backend.
 
 O ponto não é digitar menos: é que um serviço novo **não consegue nascer** sem
 namespace no Service Mesh, sem policy de borda, sem plano comercial e sem fronteira

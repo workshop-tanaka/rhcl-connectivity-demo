@@ -61,6 +61,35 @@ describe('findRouteForComponent', () => {
   it('devolve undefined quando nenhum backendRef bate', () => {
     expect(findRouteForComponent([route], 'travel-agency', 'hotels')).toBeUndefined();
   });
+
+  // O golden path aponta a HTTPRoute para um Service POR VERSAO (pacotes-v1,
+  // pacotes-v2), porque o canario da borda e o peso dos backendRefs. Dados do
+  // cluster 27zfm em 2026-11-28, depois do merge do template 3.
+  const canario: K8sObject = {
+    kind: 'HTTPRoute',
+    metadata: { name: 'pacotes', namespace: 'pacotes', labels: { app: 'pacotes', service: 'pacotes' } },
+    spec: {
+      parentRefs: [{ kind: 'Gateway', name: 'prod-web', namespace: 'ingress-gateway' }],
+      rules: [{ backendRefs: [
+        { name: 'pacotes-v1', port: 8000, weight: 75 },
+        { name: 'pacotes-v2', port: 8000, weight: 25 },
+      ] }],
+    },
+  };
+
+  it('acha a rota pelo Service por versao (<nome>-vN) do golden path', () => {
+    expect(findRouteForComponent([canario], 'pacotes', 'pacotes')?.metadata?.name).toBe('pacotes');
+  });
+
+  it('o sufixo de versao nao casa prefixo solto — "pac" nao e "pacotes"', () => {
+    expect(findRouteForComponent([canario], 'pacotes', 'pac')).toBeUndefined();
+    expect(findRouteForComponent([canario], 'pacotes', 'pacotes-v')).toBeUndefined();
+  });
+
+  it('cai no rotulo app da rota quando nenhum backendRef casa', () => {
+    const porLabel = { ...canario, spec: { ...canario.spec, rules: [{ backendRefs: [{ name: 'outro-svc', port: 80 }] }] } };
+    expect(findRouteForComponent([porLabel], 'pacotes', 'pacotes')?.metadata?.name).toBe('pacotes');
+  });
 });
 
 describe('findGatewayForRoute', () => {

@@ -1,0 +1,40 @@
+# ===========================================================================
+# Service DA VERSAO v1 -- o backend que a HTTPRoute aponta.
+#
+# Ha dois Services por servico, e nao e redundancia:
+#
+#   12-service.yaml   ${{ values.name }}      seleciona por 'app'           o host do Service Mesh
+#   13-service-v1.yaml ${{ values.name }}-v1  seleciona 'app' + 'version'   o backend da BORDA
+#
+# O Gateway do Connectivity Link roteia pela HTTPRoute, e a HTTPRoute so
+# conhece Services: o peso de um canary na borda e o 'weight' de cada
+# backendRef (Gateway API), um Service por versao. DestinationRule e
+# VirtualService (52-53) valem para quem chama de DENTRO do Service Mesh, de
+# sidecar para sidecar -- o Gateway nao os le. Medido em 2026-11-28, no
+# cluster 27zfm: VirtualService em 75/25 e a borda medindo 57/43, porque o
+# config_dump do prod-web-istio apontava para outbound|8000||<svc> sem
+# weighted_clusters.
+#
+# Declarar o Service da v1 no dia 1 e o que permite ao template de canary
+# (rhcl-api-canary) acrescentar o da v2 e mudar SO os pesos da HTTPRoute por
+# pull request no dia 2.
+# ===========================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${{ values.name }}-v1
+  namespace: ${{ values.namespace }}
+  labels:
+    app: ${{ values.name }}
+    app.kubernetes.io/name: ${{ values.name }}
+    version: v1
+spec:
+  type: ClusterIP
+  selector:
+    app: ${{ values.name }}
+    version: v1
+  ports:
+    - name: http
+      port: ${{ values.port }}
+      targetPort: ${{ values.port }}
+      protocol: TCP

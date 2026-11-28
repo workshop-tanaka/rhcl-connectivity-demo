@@ -14,9 +14,10 @@
 #    reduzida (pods, services, replicasets -- sem deployment). Aqui a aba nasce
 #    completa.
 #
-# 3. version: v1. E o label que a DestinationRule usa para nomear subsets. Sem
-#    ele o canary do dia 2 nao tem como distinguir uma versao da outra, e o
-#    Kiali nao consegue desenhar o 'Versioned app graph'.
+# 3. version: v1. E o label que o Service da versao (13-service-v1.yaml)
+#    seleciona e que a DestinationRule usa para nomear subsets. Sem ele o
+#    canary do dia 2 nao tem como distinguir uma versao da outra, e o Kiali
+#    nao consegue desenhar o 'Versioned app graph'.
 # ===========================================================================
 apiVersion: apps/v1
 kind: Deployment

@@ -155,19 +155,15 @@ spec:
           `Pending=True reason=AwaitingApproval` e aparece em **Connectivity
           Link -> API Key Approvals**.
 
-          Antes do merge, crie o Secret que o `secretRef` aponta — ele guarda a
-          chave e **nao** vai para o git:
+          O arquivo traz o `APIKey` **e** o `Secret` que o `secretRef` aponta
+          (`apikey-${{ parameters.consumer }}-${{ parameters.apiName }}`, em
+          `kuadrant-system`): nao ha nada a criar a mao. O merge ja poe a chave
+          no cluster, e ela ja abre a API -- o `Secret` carrega os rotulos que a
+          `AuthPolicy` seleciona e o plano `${{ parameters.planTier }}`. A
+          aprovacao no console fecha o registro: o `APIKey` sai de `Pending`.
 
           ```bash
-          oc create secret generic apikey-${{ parameters.consumer }}-${{ parameters.apiName }} \
-            -n kuadrant-system --from-literal=api_key="$(openssl rand -hex 16)"
-
-          oc label secret apikey-${{ parameters.consumer }}-${{ parameters.apiName }} \
-            -n kuadrant-system \
-            app=partner \
-            devportal.kuadrant.io/apiproduct=${{ parameters.apiName }} \
-            kuadrant.io/plan-id=${{ parameters.planTier }} \
-            authorino.kuadrant.io/managed-by=authorino
+          oc get secret apikey-${{ parameters.consumer }}-${{ parameters.apiName }} -n kuadrant-system -o jsonpath='{.data.api_key}' | base64 -d
           ```
 
   output:

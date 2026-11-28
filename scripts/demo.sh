@@ -822,7 +822,9 @@ step_ato6() {
   _why "   2. Assinar uma API       o consumidor pede chave por pull request; o"
   _why "                            contrato fica em git, com autor e data"
   _why "   3. Publicar uma v2       canary por PR: a v2 sobe ao lado da v1 e a"
-  _why "                            fracao de trafego e declarada no VirtualService"
+  _why "                            fracao de trafego e o peso dos backendRefs da"
+  _why "                            HTTPRoute (o que o Gateway obedece); o"
+  _why "                            VirtualService leva o mesmo peso para dentro"
   echo
   _say  "A policy nasce com o servico, em vez de virar um ticket para a plataforma depois."
   _pause || return 0

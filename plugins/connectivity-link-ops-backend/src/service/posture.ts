@@ -17,7 +17,7 @@
 
 export interface K8sObject {
   kind?: string;
-  metadata?: { name?: string; namespace?: string };
+  metadata?: { name?: string; namespace?: string; labels?: Record<string, string> };
   spec?: any;
   /** Status de objeto do Kubernetes é aberto por natureza: uma policy carrega
    *  `conditions`, uma HTTPRoute carrega `parents`. Fechar a forma aqui só
@@ -99,26 +99,45 @@ const ref = (o: K8sObject) => ({
 });
 
 /**
- * A rota que serve este componente: aquela cujo backendRef aponta para um
- * Service com o nome do componente, no namespace dele.
+ * A rota que serve este componente, no namespace dele. Três casamentos, nesta
+ * ordem:
  *
- * O casamento é por NOME, e isso é uma escolha com limite conhecido: um
- * componente cujo Service tenha nome diferente do da entidade não é encontrado.
- * A alternativa — resolver o label selector até o Service — custa mais uma
- * leitura e um informer, e fica para quando um caso real pedir.
+ *   1. backendRef com o NOME do componente (um Service por app — o travel-agency);
+ *   2. backendRef com o nome do componente e sufixo de versão, `<nome>-v1`,
+ *      `<nome>-v2`... — o golden path aponta a HTTPRoute para um Service POR
+ *      VERSÃO, porque o canário da borda é o peso dos backendRefs e o Gateway
+ *      não lê VirtualService. Sem este caso o card dizia "Não exposta por um
+ *      gateway" para todo serviço gerado pelo template (medido em 2026-11-28);
+ *   3. o rótulo `app` da rota igual ao nome do componente — é o rótulo que o
+ *      template põe na HTTPRoute justamente para o portal ligá-la ao componente.
+ *
+ * Resolver o label selector até o Service custaria mais uma leitura e um
+ * informer, e fica para quando um caso real escapar dos três.
  */
 export function findRouteForComponent(
   routes: K8sObject[],
   namespace: string,
   componentName: string,
 ): K8sObject | undefined {
-  return routes.find(r => {
-    if (r.metadata?.namespace !== namespace) return false;
-    const rules = r.spec?.rules ?? [];
-    return rules.some((rule: any) =>
-      (rule.backendRefs ?? []).some((b: any) => b?.name === componentName),
+  const noNs = routes.filter(r => r.metadata?.namespace === namespace);
+  const porBackend = (casa: (nome: string) => boolean) =>
+    noNs.find(r =>
+      (r.spec?.rules ?? []).some((rule: any) =>
+        (rule.backendRefs ?? []).some(
+          (b: any) => typeof b?.name === 'string' && casa(b.name),
+        ),
+      ),
     );
-  });
+  const porVersao = new RegExp(`^${escapeRegExp(componentName)}-v[0-9]+$`);
+  return (
+    porBackend(n => n === componentName) ??
+    porBackend(n => porVersao.test(n)) ??
+    noNs.find(r => r.metadata?.labels?.app === componentName)
+  );
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** O Gateway em que a rota se pendura. Sem `namespace` no parentRef, o padrão

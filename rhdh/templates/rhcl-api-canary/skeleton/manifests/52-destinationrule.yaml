@@ -1,6 +1,7 @@
 # DestinationRule -- agora com os DOIS subsets. Este arquivo nao move trafego:
 # so declara que existem dois grupos e como distingui-los (label 'version').
-# Quem move e o VirtualService ao lado.
+# Quem move e o VirtualService ao lado -- para o trafego LESTE-OESTE. O peso
+# da borda esta em 20-httproute.yaml.
 apiVersion: networking.istio.io/v1
 kind: DestinationRule
 metadata:

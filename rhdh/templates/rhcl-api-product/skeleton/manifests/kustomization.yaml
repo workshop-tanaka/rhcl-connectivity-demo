@@ -6,8 +6,9 @@ kind: Kustomization
 # assiste -- o kustomize nao ordena por isso, mas quem le o repo, sim:
 #
 #   00  namespace ja no Service Mesh        <- sem isto, nada abaixo tem sidecar
-#   10-12  workload com identidade propria
-#   20  a rota, anexada ao gateway compartilhado
+#   10-13  workload com identidade propria (12 = Service do app, 13 = da v1)
+#   20  a rota, anexada ao gateway compartilhado -- aponta para o Service da
+#       v1; o canary da borda e o peso dos backendRefs dela (template 3)
 #   21  a Route que publica o host para fora (o Gateway e ClusterIP)
 #   30  quem entra          (AuthPolicy)
 #   31  quanto passa POR TIER (PlanPolicy)
@@ -23,6 +24,7 @@ resources:
   - 10-serviceaccount.yaml
   - 11-deployment.yaml
   - 12-service.yaml
+  - 13-service-v1.yaml
   - 20-httproute.yaml
   - 21-route.yaml
   - 30-authpolicy.yaml
