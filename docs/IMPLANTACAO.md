@@ -28,8 +28,13 @@ ambiente da demo, entregue pelo RHDP, sem passo manual. Pede o item
 *Dedicated Clusters*, *Create users* em 1 (mais de um é recusado no render
 do chart) e a Release da tag da demo com os pacotes de plugin publicada
 antes (`bash scripts/plugins-release.sh publica <tag>`, de um cluster
-aprovado). O desenho e o que ele corta da turma estão em
-[propostas/instancia-unica.md](propostas/instancia-unica.md).
+aprovado). Dois atributos do pedido, ambos `"0"` por padrão: `workshop.cadeia`
+liga SonarQube, Nexus e ACS (o template 5 do golden path); `workshop.interconnect`
+sobe o Service Interconnect sozinho (o Módulo 4). Com os clusters no ar, salve o
+YAML de cada um em `frota/pedidos/` e rode `bash scripts/frota.sh entra`: ele
+faz o login nos N clusters (o admin do RHDP, com a CA do cluster pinada) e
+monta o inventário para o `frota.sh valida`. O desenho e o que ele corta da
+turma estão em [propostas/instancia-unica.md](propostas/instancia-unica.md).
 
 **Clientes diferentes nunca dividem cluster.** O modo de turma deixa um
 participante ler a chave de API do outro; entre colegas é aceitável, entre

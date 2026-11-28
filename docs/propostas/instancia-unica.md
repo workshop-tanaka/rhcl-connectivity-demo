@@ -153,24 +153,44 @@ não paga por ela.
 
 ## 6. Ordem de construção
 
-1. **Fechar o dcrth à mão** e registrar a medição: tempo por etapa, `consumo.sh`
-   com tudo no ar, `preflight.sh` completo em zero avisos. É a baseline da
-   variante. *Em curso em 2026-11-27.* Dois ajustes que a sequência manual
-   expôs e o playbook já carrega: `gitops` roda de novo depois do portal (é
-   ele que cria o `rhdh-argocd-secret`), e o `setup-plugins.sh` só vale a
-   pena depois de `credenciais` e desse segundo `gitops`, senão as flags de
-   Argo, Sonar, Nexus, ACS e Tekton saem todas `false`.
+1. ~~**Fechar o dcrth à mão**~~ **Feito** (2026-11-27): `preflight.sh` completo
+   em zero avisos; `consumo.sh` na §4. Dois ajustes que a sequência manual
+   expôs e o playbook carrega: `gitops` roda de novo depois do portal (é ele
+   que cria o `rhdh-argocd-secret`), e o `setup-plugins.sh` só vale a pena
+   depois de `credenciais` e desse segundo `gitops`.
 2. ~~**Publicar os `.tgz` dos plugins com a tag.**~~ **Feito**:
    `scripts/plugins-release.sh publica <tag>` extrai do `plugin-registry` do
    cluster aprovado e envia como assets da Release da tag; `baixa <tag> <dir>`
-   é o que o Job roda, com `SHA256SUMS` conferido. Falta publicar a primeira
-   Release, na próxima onda.
-3. ~~**A variante no chart**~~ **Feito** (`workshop-v0.141` + 1, commit
-   `bb0c762` do workshop): `workshop.modo`, `workshop.pesadas`, o bloco 5b do
-   playbook, o portão completo, a recusa de `multi_user` no render, o teto de
-   3 h.
-4. **Uma onda `workshop-vN-unica`** no RHDP Dedicated, zero intervenção manual,
-   medida pelo `frota.sh valida`.
-5. **Developer Lightspeed**, depois que o passo 4 passar.
-6. A edição: `vX.Y-unica` ou a própria `vX.Y`, se a instância única virar o
+   é o que o Job roda, com `SHA256SUMS` conferido. Releases publicadas:
+   `workshop-v0.142`, `v0.143`, com 9 pacotes.
+3. ~~**A variante no chart**~~ **Feito** (`bb0c762` do workshop):
+   `workshop.modo`, `workshop.pesadas`, o bloco 5b do playbook, o portão
+   completo, a recusa de `multi_user` no render, o teto de 3 h.
+4. **Uma onda no RHDP Dedicated, zero intervenção manual.** *Em curso.* O
+   pedido 8zq2q (3 clusters, `workshop-v0.142`, 2026-11-28) expôs, em ordem:
+   - o YAML que o RHDP entrega é o ResourceClaim, o admin é `admin` (não o
+     kubeadmin) e a API tem CA interna: `frota.sh entra` lê os YAML de
+     `frota/pedidos/`, pina a CA em `frota/ca-<guid>.crt` e entra nos N
+     clusters de uma vez;
+   - a imagem do Job não tem `yq`: o `setup-gitlab.sh` morria nos três
+     clusters, 7 min depois do início, com a plataforma inteira no ar
+     (`workshop-v0.143` baixa o yq v4 pinado por sha256);
+   - o Job publicava um segundo Showroom (`showroom-rhcl`) enquanto o
+     participante abre o do RHDP (`showroom-<guid>-1`): a `v0.144` adota o
+     do RHDP (mescla os atributos na ConfigMap dele, reinicia, clona no
+     terminal dele);
+   - `repo_*` apontavam para `workshop/roteiro`, projeto da turma: agora
+     `rhcl/base/...` e `rhcl/policies/...`, que o `gitlab-seed.sh` cria.
+   Tempo do Job na `v0.143` (rerun idempotente, cadeia ligada): 39 min até o
+   portão do Showroom. Critério das 3 h: folgado.
+5. **O que o workshop não usa fica opcional** (2026-11-28): `workshop.cadeia`
+   (SonarQube, Nexus, ACS: ~1/4 da reserva da camada de demo e ~15 min de
+   Job; nenhuma página do guia os abre) e `workshop.interconnect` (o Módulo 4
+   sozinho, sem as outras pesadas). Padrão `0` nos dois; `cadeia` volta a `1`
+   quando o Módulo 5 prático usar o template 5.
+6. **Pedido compact** (sem workers) numa onda: os control planes são
+   agendáveis no Dedicated, e 118 Gi de reserva cabem em 3 × 64 Gi. Se o
+   `preflight` ficar verde, o pedido padrão muda.
+7. **Developer Lightspeed**, depois que o passo 4 passar limpo.
+8. A edição: `vX.Y-unica` ou a própria `vX.Y`, se a instância única virar o
    padrão. Essa é a decisão que a §5 adia.
