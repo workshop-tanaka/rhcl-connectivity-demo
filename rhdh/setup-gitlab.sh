@@ -199,7 +199,10 @@ data:
             # tem -- e o template 1 morria em 'User not found' depois do
             # 'Authorize rhcl-portal' (27zfm, 2026-11-28). As personas sao
             # entidades User com o MESMO nome de usuario do GitLab (plat-eng,
-            # app-dev, acme-trips...), entao o casamento e pelo nome.
+            # app-dev, acme-trips...), entao o casamento e pelo nome. Isso so
+            # e seguro porque o GitLab deste cluster nasce com signup_enabled
+            # false (conferido no 27zfm): ninguem registra um usuario local com
+            # o nome de uma persona; as contas vem do Keycloak.
             signIn:
               resolvers:
                 - resolver: usernameMatchingUserEntityName
