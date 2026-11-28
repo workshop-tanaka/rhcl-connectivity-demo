@@ -598,8 +598,10 @@ gitops/     Application do Argo             openapi.yaml  verify.sh
 > do Service Mesh, com plano comercial e publicado no portal. A equipe de aplicação não
 > escreveu nenhuma dessas policies — e também não pode esquecê-las."
 
-**c) O Argo pega sozinho.** O repositório nasce com o topic `rhcl-golden-path`,
-e o `ApplicationSet` do cluster descobre repos por esse topic. Não há nada a
+**c) O Argo pega sozinho.** O repositório nasce no subgrupo `rhcl/apis` do
+GitLab, e o `ApplicationSet` do cluster descobre todo projeto desse subgrupo
+que tenha `manifests/` (o topic `rhcl-golden-path` ficou informativo, herança
+do GitHub). Não há nada a
 aplicar — deixe esta tela aberta enquanto fala:
 
 ```bash

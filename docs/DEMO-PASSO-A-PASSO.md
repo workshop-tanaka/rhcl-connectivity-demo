@@ -752,8 +752,9 @@ leste-oeste. As armadilhas que custaram tempo neste cluster estão fechadas na
 origem — inclusive o *fail-open* do predicate de plano, que o formulário expõe
 como escolha explícita.
 
-O repositório gerado nasce com o topic `rhcl-golden-path`; o `ApplicationSet` do
-cluster o descobre e o Argo aplica — **não há passo de deploy**. O driver avisa
+O repositório gerado nasce no subgrupo `rhcl/apis` do GitLab (o topic
+`rhcl-golden-path` é só informativo); o `ApplicationSet` do cluster descobre
+qualquer projeto desse subgrupo com `manifests/` e o Argo aplica — **não há passo de deploy**. O driver avisa
 se este cluster ainda não tem o OpenShift GitOps: sem ele o template abre o PR e
 gera os manifests, mas nada sincroniza sozinho.
 

@@ -181,7 +181,8 @@ security (quem entra) → traffic (quanto passa) → plans (quanto passa por tie
 
 Três software templates em `rhdh/templates/` são a jornada de uma API: criar o
 produto (repositório novo), assinar (PR), publicar v2 (PR). O repositório
-gerado nasce com o topic `rhcl-golden-path`, o `ApplicationSet` o descobre e o
+gerado nasce no subgrupo `rhcl/apis` do GitLab (o topic `rhcl-golden-path` é só
+informativo), o `ApplicationSet` o descobre por estar lá, com `manifests/`, e o
 Argo aplica — **não há passo de deploy**. O ponto do template não é digitar
 menos: é que um serviço novo não consegue nascer sem namespace no Service Mesh,
 policy de borda, plano comercial e fronteira leste-oeste.
