@@ -48,6 +48,7 @@ bash scripts/new-env.sh
 bash scripts/provision.sh                      # até gitops
 bash scripts/gitlab-seed.sh                    # grupos rhcl/apis e rhcl/policies e o espelho rhcl/base — o preflight completo reprova sem eles
 bash scripts/provision.sh gitops               # de novo: os ApplicationSets de travel/ e samples/ só entram com o seed feito
+bash scripts/provision.sh esteira              # a fase 5 do workshop: rhcl/esteira/ambiente, a Application esteira-local e a conferência em esteira-ci (instala o OpenShift Pipelines se faltar)
 bash scripts/provision.sh identity             # ANTES do portal — ver abaixo
 bash rhdh/install.sh                           # o portal
 bash rhdh/setup-gitlab.sh                      # camada GitLab + 1ª passada de plugins
@@ -117,6 +118,7 @@ virgem, na pior hora possível. É a razão de o `--check` existir.
 | `consoles` | [7](#7-consoles-integradas), [7.1](#71-o-que-cr-kiali-saudavel-quer-dizer) | habilita o plugin por `add` posicional, nunca por merge da lista inteira |
 | `tracing` | [7.2](#72-traces-no-console-cluster-observability-operator) | aplica na ordem que a armadilha 13 exige, e reinicia o backend do plugin se ele já existia |
 | `dashboards` | [9](#9-dashboards-do-grafana) | espera o token da SA do Grafana ser emitido antes de aplicar os dashboards |
+| `esteira` | — | chama `scripts/esteira-seed.sh`: projeto `rhcl/esteira/ambiente` (main protegido, `app-dev` propõe, `plat-eng` aprova), Application `esteira-local` (prune ligado, selfHeal desligado) e a conferência do Pipelines as Code em `esteira-ci`; libera só os dois webhooks na rede local do GitLab; o PAT do `app-dev` vai para `golden-path-personas` |
 
 Duas coisas que o script **não** faz, de propósito: instalar o RHDH (Ato 6, que
 já tem os seus próprios scripts em `rhdh/`) e aprovar `APIKeyRequest` — aprovar

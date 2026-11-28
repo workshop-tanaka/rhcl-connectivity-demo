@@ -60,7 +60,7 @@ TIMEOUT="${TIMEOUT:-600}"
 FOCO="${FOCO:-}"
 DRY_RUN=0
 
-STAGES_ALL=(operators gitlab mesh platform gateway devportal demo pacotes consoles tracing dashboards gitops interconnect cicd registry entrega security identity credenciais samples)
+STAGES_ALL=(operators gitlab mesh platform gateway devportal demo pacotes consoles tracing dashboards gitops interconnect cicd esteira registry entrega security identity credenciais samples)
 
 _usage() {
   cat <<EOF
@@ -98,6 +98,11 @@ Etapas, na ordem em que dependem umas das outras:
     cicd        OpenShift Pipelines (Tekton) e a pipeline que valida as
                 policies -- o que da conteudo a aba CI do portal --, mais o
                 Nexus (mirror Maven e tela de repositorio) e o SonarQube
+    esteira     a esteira da fase 5 na instancia unica (scripts/esteira-seed.sh):
+                o projeto rhcl/esteira/ambiente no GitLab, a Application
+                esteira-local no Argo CD e a conferencia do merge request em
+                esteira-ci (Pipelines as Code). Exige 'gitlab' e 'gitops';
+                instala o OpenShift Pipelines se ele faltar
     registry    Red Hat Quay NO PROPRIO CLUSTER: operador, QuayRegistry (sem
                 Clair), o superusuario por API, a organizacao e o robot de
                 push. LENTA -- sobe banco, cache e bucket de objeto
@@ -741,7 +746,7 @@ _runner_esteira() {
   local _e=0
   until oc get route pipelines-as-code-controller -n openshift-pipelines >/dev/null 2>&1 || [[ $_e -ge 600 ]]; do sleep 10; _e=$((_e + 10)); done
   local pac; pac="$(oc get route pipelines-as-code-controller -n openshift-pipelines -o jsonpath='{.spec.host}' 2>/dev/null)"
-  [[ -n "$pac" ]] && _ok "Pipelines as Code no ar (${pac}) -- o 'gitlab-turma.sh esteira' o libera na rede do GitLab" \
+  [[ -n "$pac" ]] && _ok "Pipelines as Code no ar (${pac}) -- o 'esteira-seed.sh' o libera na rede do GitLab" \
     || _warn "o Pipelines as Code nao publicou a rota em 10 min -- veja: oc get pods -n openshift-pipelines"
   # AS TELAS DA ESTEIRA. O workshop nao roda as etapas 'gitops' nem 'cicd', que
   # sao as que habilitam os plugins de console do Argo CD e do Pipelines -- e
@@ -1782,6 +1787,39 @@ st_cicd() {
 # ===========================================================================
 # 11a. registry (Red Hat Quay no proprio cluster)
 # ===========================================================================
+# esteira (fase 5 na instancia unica)
+# ===========================================================================
+# O trabalho esta em scripts/esteira-seed.sh (self-contained, como o
+# gitlab-seed.sh): esta etapa so confere o que ele pressupoe -- o PAT do GitLab
+# (etapa 'gitlab'), o Argo CD (etapa 'gitops') e o Pipelines as Code -- e o
+# chama. O OpenShift Pipelines vem da etapa 'cicd'; se ela nao rodou (um
+# cluster so de Connectivity Link), o operator e instalado aqui pelo mesmo
+# caminho da sessao rhcl (_runner_esteira).
+st_esteira() {
+  _sec "esteira (fase 5: merge request -> conferencia -> Argo CD)"
+  if ! oc get secret golden-path-gitlab-token -n openshift-gitops >/dev/null 2>&1; then
+    _warn "sem o PAT do GitLab (openshift-gitops/golden-path-gitlab-token) -- rode a etapa 'gitlab' antes; a esteira fica para depois"
+    return 0
+  fi
+  if ! _has_crd applications.argoproj.io; then
+    _warn "sem Argo CD (CRD applications.argoproj.io) -- rode a etapa 'gitops' antes; a esteira fica para depois"
+    return 0
+  fi
+  if ! oc get route pipelines-as-code-controller -n openshift-pipelines >/dev/null 2>&1; then
+    _log "Pipelines as Code ausente -- instalando o OpenShift Pipelines"
+    _runner_esteira
+    oc get route pipelines-as-code-controller -n openshift-pipelines >/dev/null 2>&1 \
+      || { [[ $DRY_RUN -eq 1 ]] || _warn "o Pipelines as Code nao publicou a rota -- a esteira fica para depois (reexecute: provision.sh esteira)"; return 0; }
+  fi
+  if [[ $DRY_RUN -eq 1 ]]; then
+    _cmd "bash scripts/esteira-seed.sh"
+    return 0
+  fi
+  bash "${_here}/scripts/esteira-seed.sh" || { _warn "a esteira nao ficou de pe -- releia a saida acima e reexecute: bash scripts/provision.sh esteira"; return 0; }
+  _ok "esteira de pe: rhcl/esteira/ambiente -> esteira-local (Argo CD), conferencia em esteira-ci"
+}
+
+# ===========================================================================
 # POR QUE DENTRO DO CLUSTER e nao numa conta no quay.io: mesmo criterio do
 # GitLab. Tudo tem de sair do provision.sh, e conta externa e exatamente o que
 # reprovou o Microcks e o Postman em 2026-08-27 -- estado que o repo nao
@@ -2292,6 +2330,7 @@ _check() {
   _c "Argo CD"                 "$(_has_crd applications.argoproj.io && echo sim)"              "provision.sh gitops"
   _c "Pipelines (Tekton)"      "$(_has_crd pipelineruns.tekton.dev && echo sim)"               "provision.sh cicd"
   _c "Nexus + SonarQube"       "$(oc get deploy nexus sonarqube -n cicd >/dev/null 2>&1 && echo sim)" "provision.sh cicd"
+  _c "esteira (fase 5)"        "$(oc get application esteira-local -n openshift-gitops >/dev/null 2>&1 && oc get repository ambiente -n esteira-ci >/dev/null 2>&1 && echo sim)" "provision.sh esteira"
   _c "Data Grid"               "$(_has_crd infinispans.infinispan.org && echo sim)"            "provision.sh pacotes"
   _c "Streams for Apache Kafka" "$(_has_crd kafkas.kafka.strimzi.io && echo sim)"              "provision.sh pacotes"
   _c "dados do travel-packages" "$(oc get clusters.postgresql.cnpg.io travel-packages-db -n travel-packages >/dev/null 2>&1 && echo sim)" "provision.sh pacotes"

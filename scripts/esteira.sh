@@ -17,21 +17,25 @@
 #   confere    a pasta 'esteira/' do branch atual, conferida antes do merge
 #
 # SO LE. A Application e do participante para LER (pelo nome); quem a cria e
-# 'gitlab-turma.sh esteira <userN>', com a sessao de administracao.
+# 'scripts/esteira-seed.sh' (a etapa 'esteira' do provision.sh), com a sessao
+# de administracao.
 #
-# O NOME ABAIXO E O GENERICO, de proposito: a copia do participante passa pela
-# troca do tenant.sh, que poe o sufixo dele no namespace -- e e dele que sai o
-# nome da Application.
+# OS NOMES: na instancia unica (um participante por cluster, o padrao desde
+# 2026-11-27) a Application e 'esteira-local', a conferencia roda em
+# 'esteira-ci' e o repositorio e rhcl/esteira/ambiente. Na turma (congelada)
+# o namespace da aplicacao levava o sufixo do participante
+# (travel-agency-user7) e dele saia o nome da Application (esteira-user7); a
+# derivacao continua aqui porque e barata, mas o padrao e a instancia unica.
 set -uo pipefail
 
 # ESTEIRA_NS e ESTEIRA_RAIZ: a conferencia no OpenShift Pipelines roda a copia
-# DA ADMINISTRACAO deste script (ConfigMap 'conferencia' em esteira-ci-<userN>)
+# DA ADMINISTRACAO deste script (ConfigMap 'conferencia' em esteira-ci)
 # contra o checkout do merge request, e diz por aqui de quem e.
 NS_APP="${ESTEIRA_NS:-travel-agency}"
 ARGO_NS="${ARGO_NS:-openshift-gitops}"
-# o ultimo pedaco do nome: 'user7' numa turma; fora dela nao ha esteira
+# o ultimo pedaco do nome: 'user7' numa turma; fora dela, 'local'
 _t="${NS_APP##*-}"; [[ "$_t" =~ ^user[0-9]{1,3}$ ]] || _t="local"
-APP="esteira-${_t}"
+APP="${ESTEIRA_APP:-esteira-${_t}}"
 _raiz="${ESTEIRA_RAIZ:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 command -v oc >/dev/null || { echo "oc nao encontrado" >&2; exit 1; }
@@ -39,18 +43,29 @@ _campo() { oc get applications.argoproj.io "$APP" -n "$ARGO_NS" -o jsonpath="$1"
 _existe() {
   oc get applications.argoproj.io "$APP" -n "$ARGO_NS" -o name >/dev/null 2>&1 && return 0
   echo "  este ambiente nao tem esteira (${ARGO_NS}/${APP} nao existe ou voce nao a le)." >&2
-  echo "  Quem a cria e a administracao: bash scripts/gitlab-turma.sh esteira <userN>" >&2
+  echo "  Quem a cria e a administracao: bash scripts/provision.sh esteira  (scripts/esteira-seed.sh)" >&2
   return 1
 }
 _git_main() { git -C "$_raiz" fetch -q origin main 2>/dev/null; git -C "$_raiz" rev-parse origin/main 2>/dev/null; }
+# O DIRETORIO TEM DE SER O CLONE DO REPOSITORIO DA ESTEIRA. Na instancia unica o
+# terminal abre no clone da demo (origin no GitHub), e a esteira mora em OUTRO
+# repositorio (rhcl/esteira/ambiente): rodar 'estado' dali compararia o commit
+# do repositorio errado e diria "fora de sincronia" sem motivo. Compara-se o
+# origin com o repoURL da Application, sem usuario, senha ou '.git'.
+_norm_url() { printf '%s' "$1" | sed -E 's#^https?://([^@/]+@)?#https://#; s#\.git/?$##; s#/$##' | tr 'A-Z' 'a-z'; }
+_mesmo_repo() {
+  local orig; orig="$(git -C "$_raiz" remote get-url origin 2>/dev/null)"
+  [[ -n "$orig" && "$(_norm_url "$orig")" == "$(_norm_url "$(_campo '{.spec.source.repoURL}')")" ]]
+}
 
 cmd_estado() {
   _existe || return 1
   local git_sha ap_sha
-  git_sha="$(_git_main)"; ap_sha="$(_campo '{.status.sync.revision}')"
+  ap_sha="$(_campo '{.status.sync.revision}')"
   printf '    %-22s %s\n' "repositorio"          "$(_campo '{.spec.source.repoURL}')"
   printf '    %-22s %s  (branch %s)\n' "pasta" "$(_campo '{.spec.source.path}')" "$(_campo '{.spec.source.targetRevision}')"
-  printf '    %-22s %s\n' "ultimo commit no Git" "${git_sha:0:8}"
+  if _mesmo_repo; then git_sha="$(_git_main)"; printf '    %-22s %s\n' "ultimo commit no Git" "${git_sha:0:8}"
+  else printf '    %-22s %s\n' "ultimo commit no Git" "(este diretorio nao e o clone do repositorio da esteira -- entre nele)"; fi
   printf '    %-22s %s\n' "commit aplicado"      "${ap_sha:0:8}"
   printf '    %-22s %s\n' "cluster x Git"        "$(_campo '{.status.sync.status}')"
   _campo '{range .status.resources[*]}{.kind}{"/"}{.name}{"  "}{.status}{"\n"}{end}' | sed 's/^/      /'
@@ -59,6 +74,7 @@ cmd_estado() {
 cmd_espera() { # aguarda o ultimo commit do main chegar ao cluster; no maximo 10 min
   _existe || return 1
   local alvo t0=$SECONDS ap fase
+  _mesmo_repo || { echo "  este diretorio nao e o clone do repositorio da esteira ($(_campo '{.spec.source.repoURL}')) -- entre nele" >&2; return 1; }
   alvo="$(_git_main)"
   [[ -n "$alvo" ]] || { echo "  nao consegui ler o main do repositorio (git fetch)" >&2; return 1; }
   printf '    esperando o commit %s chegar ao cluster ' "${alvo:0:8}"
