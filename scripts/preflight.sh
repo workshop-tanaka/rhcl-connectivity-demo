@@ -201,7 +201,16 @@ _ok "autenticado como $(oc whoami) em $(oc whoami --show-server 2>/dev/null | se
 if [[ "$MODE" == "showroom" ]]; then
   _sec "Showroom (a superficie que o participante vê)"
 
-  _sr_ns="$(oc get ns -o name 2>/dev/null | sed 's|namespace/||' | grep -m1 '^showroom-')"
+  # Mais de um 'showroom-*' acontece (27zfm, 2026-11-28: o do RHDP e um do
+  # Job). O que vale e o que o participante abre pela pagina do pedido: o do
+  # RHDP, reconhecivel pela chave openshift_cluster_admin_username que so ele
+  # escreve na ConfigMap. Sem essa chave em nenhum, o primeiro.
+  _sr_ns=""
+  for _n in $(oc get ns -o name 2>/dev/null | sed 's|namespace/||' | grep '^showroom-'); do
+    [[ -z "$_sr_ns" ]] && _sr_ns="$_n"
+    oc get cm showroom-userdata -n "$_n" -o go-template='{{index .data "user_data.yml"}}' 2>/dev/null \
+      | grep -q openshift_cluster_admin_username && { _sr_ns="$_n"; break; }
+  done
   if [[ -z "$_sr_ns" ]]; then
     _bad "nenhum namespace 'showroom-*' no cluster" \
          "o Showroom é o passo 6 do playbook do workshop; sem ele não há o que verificar"
