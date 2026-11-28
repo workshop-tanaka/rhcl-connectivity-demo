@@ -1113,6 +1113,27 @@ Corrigido no `scripts/portais.sh`: `timeoutSeconds: 5` (cinco vezes a mediana)
 e `failureThreshold: 6`, porque o único replica não tem colchão — serve-se uma
 página lenta antes de não servir nenhuma.
 
+### 5.32 Gateway em projeto novo preso em "Waiting for controller": o istiod só olha namespaces rotulados
+
+Sintoma: o participante faz `oc new-project ctx-lab`, aplica um `Gateway` da
+classe `istio` e o `oc wait --for=condition=Programmed` espira; o status fica em
+`Waiting for controller` por minutos, sem evento nenhum. Visto no 27zfm em
+2026-11-28, ao escrever os passos à mão dos extras de contextos, DNS, prefixos e
+do certificado.
+
+A causa está no `Istio` CR da demo: `discoverySelectors` limitam o que o istiod
+enxerga aos namespaces com `rhcl.demo/lab`, `rhcl.demo/tenant` ou
+`istio-injection=enabled`. É de propósito (o control plane não indexa os 90
+namespaces do cluster), e os scripts da demo (`contextos.sh`, `dns-nome.sh`,
+`prefixos.sh`, `certificado.sh`) rotulam o namespace que criam. Quem segue o
+guia à mão não rotula, e o Gateway nasce invisível para o controller.
+
+Corrigido no guia: as quatro páginas ganharam `oc label namespace <ns>
+rhcl.demo/lab=<nome>` logo depois do `new-project` (programou em menos de
+45 s), e um bullet em "Se algo não bater". Regra: todo exemplo que cria
+Gateway fora dos namespaces da demo precisa do rótulo, no texto, não só no
+script.
+
 ## 6. Estrutura do repositório
 
 | Caminho | Conteúdo |
