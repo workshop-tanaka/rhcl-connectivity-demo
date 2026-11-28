@@ -194,6 +194,15 @@ data:
             clientId: ${GITLAB_OAUTH_CLIENT_ID}
             clientSecret: ${GITLAB_OAUTH_CLIENT_SECRET}
             audience: https://${GITLAB_HOST}
+            # Sem resolver explicito o RHDH 1.49 casa o usuario do GitLab pela
+            # anotacao gitlab.<host>/user-id, que as personas do catalogo nao
+            # tem -- e o template 1 morria em 'User not found' depois do
+            # 'Authorize rhcl-portal' (27zfm, 2026-11-28). As personas sao
+            # entidades User com o MESMO nome de usuario do GitLab (plat-eng,
+            # app-dev, acme-trips...), entao o casamento e pelo nome.
+            signIn:
+              resolvers:
+                - resolver: usernameMatchingUserEntityName
 EOF
 _ok "app-config-rhdh-gitlab aplicado"
 

@@ -8,7 +8,7 @@ metadata:
     ServiceAccount proprio, a rota no Gateway compartilhado, as policies do RHCL
     (AuthPolicy + PlanPolicy), o APIProduct do developer portal e o par
     leste-oeste do Service Mesh (mTLS STRICT + AuthorizationPolicy + canary
-    pronto). Publica no GitHub e entrega ao Argo CD.
+    pronto). Publica no GitLab e entrega ao Argo CD.
   tags:
     - rhcl
     - kuadrant
@@ -241,7 +241,7 @@ spec:
             um 'oc apply -f' unico. manual = so 'oc apply -k manifests/'.
           enum: [applicationset, application, manual]
           enumNames:
-            - ApplicationSet descobre pelo topic (nada a aplicar)
+            - ApplicationSet descobre pelo grupo rhcl/apis (nada a aplicar)
             - Application no repo (um oc apply)
             - manual (oc apply -k)
           default: applicationset
