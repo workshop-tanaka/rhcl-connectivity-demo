@@ -207,8 +207,23 @@ for _i in {1..30}; do
   oc get deployment "backstage-${RHDH_CR}" -n "$RHDH_NS" >/dev/null 2>&1 && break
   sleep 10
 done
-oc rollout status "deployment/backstage-${RHDH_CR}" -n "$RHDH_NS" --timeout=600s \
-  || _die "o deployment nao ficou pronto; veja: oc logs -n ${RHDH_NS} deploy/backstage-${RHDH_CR}"
+# O operator reconcilia a instancia varias vezes seguidas depois do patch de
+# appConfig/extraEnvs, e cada ReplicaSet novo passa ~3 min no init
+# 'install-dynamic-plugins' (11 pacotes). Com 600s o 'rollout status' morria no
+# meio da troca de ReplicaSets enquanto o pod final ainda baixava plugins
+# (27zfm, 2026-11-29: Job da v0.144 falhou aqui; o pod ficou Ready 4 min
+# depois). O que importa e o deployment estabilizar, nao uma revisao: espera
+# RHDH_TIMEOUT (padrao 1500s) e, se o rollout desistir, aceita o deployment
+# que estiver com todas as replicas prontas e atualizadas.
+_rt="${RHDH_TIMEOUT:-1500}"
+if ! oc rollout status "deployment/backstage-${RHDH_CR}" -n "$RHDH_NS" --timeout="${_rt}s"; then
+  _rd="$(oc get deployment "backstage-${RHDH_CR}" -n "$RHDH_NS" \
+         -o jsonpath='{.status.readyReplicas}/{.status.updatedReplicas}/{.spec.replicas}' 2>/dev/null)"
+  IFS=/ read -r _r _u _s <<< "$_rd"
+  [[ -n "$_s" && "${_r:-0}" == "$_s" && "${_u:-0}" == "$_s" ]] \
+    || _die "o deployment nao ficou pronto em ${_rt}s (${_rd:-?} prontas/atualizadas/desejadas); veja: oc logs -n ${RHDH_NS} deploy/backstage-${RHDH_CR}"
+  _warn "o rollout desistiu, mas o deployment esta com ${_rd} -- seguindo"
+fi
 
 _ok "Red Hat Developer Hub disponivel em: https://${RHDH_HOST}"
 _warn "login via provider 'guest' (lab, sem autenticacao real). Ver README.md -> 'Sair do guest'."
