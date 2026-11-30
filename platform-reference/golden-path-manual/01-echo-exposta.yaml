@@ -13,6 +13,8 @@ metadata:
   labels:
     # Sem istio-injection: mais uma coisa que ele nao sabia que precisava.
     rhcl.demo/proposito: api-exposta
+    # visivel para o istiod (discoverySelectors; CONHECIMENTO 5.32)
+    rhcl.demo/lab: exposta
   annotations:
     rhcl.demo/autor: Sandro Tanaka
 ---

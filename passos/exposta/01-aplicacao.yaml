@@ -10,6 +10,12 @@ metadata:
   name: echo-exposta
   labels:
     rhcl.demo/proposito: api-exposta
+    # o istiod so enxerga namespace rotulado (discoverySelectors do CR Istio):
+    # sem isto a HTTPRoute nunca e programada no Gateway, a AuthPolicy fica
+    # "not in the path to any existing routes" e a chave certa recebe 503
+    # (g8r9q, 2026-11-30; CONHECIMENTO 5.32). Nao e o sidecar: e so a
+    # visibilidade para o control plane.
+    rhcl.demo/lab: exposta
   annotations: {rhcl.demo/autor: Sandro Tanaka}
 ---
 apiVersion: v1
