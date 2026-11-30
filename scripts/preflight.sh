@@ -2106,8 +2106,13 @@ for r in "authpolicy:travel-agency-authpolicy:travel-agency" \
   # NA TURMA a esteira do participante (fase 5) e dona de travels-plans DE
   # PROPOSITO: a Application 'esteira-<user>' aplica a pasta esteira/. O aviso
   # mandava rodar o capture.sh no terminal dele (medido no user1, 2026-10-27).
+  # Na INSTANCIA UNICA a dona e a 'esteira-local' (provision.sh esteira), desde
+  # o nascimento: os 10 clusters do lk8ss avisavam drift que era o desenho.
   if [[ -n "$_tid" && -n "${_tn:-}" && "$_tid" == "esteira-${_tn:-}:"* ]]; then
     _ok "${_k}/${_n} é da sua esteira (Application esteira-${_tn}) — esperado a partir da fase 5"
+    [[ "$_drift" == "0" ]] && _drift=2
+  elif [[ "$_tid" == "esteira-local:"* ]]; then
+    _ok "${_k}/${_n} é da esteira do ambiente (Application esteira-local) — esperado"
     [[ "$_drift" == "0" ]] && _drift=2
   elif [[ -n "$_tid" ]]; then
     _warn "${_k}/${_n} passou a ser rastreado pelo Argo" "rode 'bash scripts/capture.sh' — o recurso mudou de árvore"

@@ -468,13 +468,13 @@ st_operators() {
       # poll de existencia antes do Established: 'oc wait' em CRD que ainda
       # nao existe falha na hora (mesma licao do _wait_crd, medida aqui)
       _t=0
-      until oc get crd/checlusters.org.eclipse.che >/dev/null 2>&1 || [[ $_t -ge 300 ]]; do
+      until oc get crd/checlusters.org.eclipse.che >/dev/null 2>&1 || [[ $_t -ge 900 ]]; do
         _t=$((_t + 10)); sleep 10
       done
       if oc wait --for=condition=Established crd/checlusters.org.eclipse.che --timeout=60s >/dev/null 2>&1; then
         _apply platform-reference/devspaces/checluster.yaml
       else
-        _warn "CRD checlusters nao apareceu em 300s — Dev Spaces fica de fora; rode 'oc apply -f platform-reference/devspaces/' quando o CSV subir"
+        _warn "CRD checlusters nao apareceu em 900s (2 de 10 no lk8ss passaram de 300s) — Dev Spaces fica de fora; rode 'oc apply -f platform-reference/devspaces/' quando o CSV subir"
       fi
     fi
   else
@@ -1254,8 +1254,18 @@ st_tracing() {
 
   local had=0
   oc get deploy distributed-tracing -n openshift-cluster-observability-operator >/dev/null 2>&1 && had=1
-  _apply platform-reference/consoles/uiplugin-distributed-tracing.yaml
+  # O UIPlugin so pode ser aplicado DEPOIS que o operator registra a CRD. Em
+  # cluster novo o COO ainda esta instalando quando esta etapa chega: aplicado
+  # antes, o apply falha, a etapa segue, e a aba Traces nunca aparece (10 de 10
+  # clusters do pedido lk8ss, 2026-11-30). Espera o CSV e a CRD, depois aplica.
   _wait_csv openshift-cluster-observability-operator cluster-observability-operator 0
+  if [[ $DRY_RUN -eq 0 ]]; then
+    local _t=0
+    until _has_crd uiplugins.observability.openshift.io || (( _t >= 900 )); do sleep 10; _t=$((_t+10)); done
+    _has_crd uiplugins.observability.openshift.io \
+      || _warn "CRD UIPlugin ausente apos 900s -- aba Traces fica de fora; reaplicar platform-reference/consoles/uiplugin-distributed-tracing.yaml"
+  fi
+  _apply platform-reference/consoles/uiplugin-distributed-tracing.yaml
 
   # O backend do plugin descobre as instancias no start: se ele ja estava de pe
   # antes de o Tempo ganhar multitenancy, so um restart o faz enxergar o tenant.
