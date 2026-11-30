@@ -1,0 +1,41 @@
+# O MESMO 421 DO pega-tudo-421.yaml, AGORA NO echo-web.
+#
+# O pega-tudo resolve o prod-web com uma HTTPRoute sem hostname; no echo-web
+# isso nao funciona, porque o listener so aceita o nome do echo e uma rota sem
+# hostname nao se anexa a ele. E aqui o problema aparece de verdade: a parte
+# 1.8 do guia manda abrir a echo-api no navegador, ela redireciona para o
+# Keycloak, e o navegador reaproveita a conexao HTTP/2 do Gateway (mesmo IP,
+# mesmo certificado coringa) para o sso.apps -- o Envoy nao conhece o nome e
+# devolvia 404 na tela de login (g8r9q, 2026-11-30; 200 por curl, que nao
+# reaproveita conexao).
+#
+# Um virtual host '*' no fim da configuracao de rotas do echo-web devolve 421
+# (Misdirected Request) para qualquer nome que nao e o dele, e o navegador
+# repete o pedido numa conexao nova, que vai ao router. O nome do echo
+# continua ganhando: o Envoy escolhe o virtual host mais especifico.
+# Conferido no g8r9q: sso via conexao do echo-web -> 421; a tela de login do
+# Keycloak abre no navegador; echo-travels continua 302.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: echo-web-421-nome-alheio
+  namespace: ingress-gateway
+  annotations: {rhcl.demo/autor: Sandro Tanaka}
+spec:
+  workloadSelector:
+    labels:
+      gateway.networking.k8s.io/gateway-name: echo-web
+  configPatches:
+    - applyTo: VIRTUAL_HOST
+      match:
+        context: GATEWAY
+      patch:
+        operation: ADD
+        value:
+          name: nome-alheio-421
+          domains: ["*"]
+          routes:
+            - match: {prefix: "/"}
+              direct_response:
+                status: 421
+                body: {inline_string: "Misdirected Request: este Gateway nao atende este nome"}

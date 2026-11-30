@@ -1061,6 +1061,8 @@ st_gateway() {
   # Sem isto, o navegador que reaproveita a conexao HTTP/2 da API recebe 404
   # do Gateway na console, no Grafana, no GitLab e nos portais (ver o arquivo).
   _apply platform-reference/gateway/pega-tudo-421.yaml || true
+  # o echo-web nao aceita rota sem hostname: ali o 421 e um EnvoyFilter
+  _has_crd envoyfilters.networking.istio.io && { _apply platform-reference/gateway/echo-web-421.yaml || true; }
 }
 
 # ===========================================================================
