@@ -837,6 +837,33 @@ st_platform() {
   else
     _apply platform-reference/kuadrant-system/peerauthentication-metricas.yaml
     _apply platform-reference/kuadrant-system/kuadrant.yaml
+    # A ordem acima nao basta quando a 'default' ja existe (reexecucao, ou a
+    # excecao recriada depois): no 5km7b (tfdqv, 2026-11-30) a excecao ficou
+    # 11 min mais nova e o preflight core reprovou o Job. A cura e a que o
+    # preflight ensina: apagar a 'default' -- o operador a recria, mais nova.
+    if [[ $DRY_RUN -eq 0 ]]; then
+      local _pd="" _pm="" _tp=0
+      while [[ $_tp -lt 120 ]]; do
+        _pd="$(oc get peerauthentication default -n kuadrant-system -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null)"
+        [[ -n "$_pd" ]] && break
+        _tp=$((_tp + 5)); sleep 5
+      done
+      _pm="$(oc get peerauthentication limitador-metricas -n kuadrant-system -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null)"
+      if [[ -n "$_pd" && -n "$_pm" && ! "$_pm" < "$_pd" ]]; then
+        # o operador nao recria sozinho na hora (5km7b: 90 s sem nada); trocar o
+        # pod dele forca a reconciliacao e a 'default' volta em segundos
+        oc delete peerauthentication default -n kuadrant-system >/dev/null 2>&1
+        oc get pods -n kuadrant-system -o name 2>/dev/null | grep kuadrant-operator-controller-manager \
+          | xargs -r oc delete -n kuadrant-system --wait=false >/dev/null 2>&1
+        _tp=0
+        until oc get peerauthentication default -n kuadrant-system >/dev/null 2>&1 || [[ $_tp -ge 180 ]]; do
+          _tp=$((_tp + 5)); sleep 5
+        done
+        oc get peerauthentication default -n kuadrant-system >/dev/null 2>&1 \
+          && _ok "PeerAuthentication 'default' recriada pelo operador, depois da excecao de metricas" \
+          || _warn "a PeerAuthentication 'default' nao voltou em 180s -- o mTLS STRICT do Authorino/Limitador fica sem ela"
+      fi
+    fi
   fi
 
   # Em cluster VIRGEM o operator do Kuadrant nasce na etapa 'operators', antes
