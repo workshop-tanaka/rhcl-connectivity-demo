@@ -104,7 +104,7 @@ todos.
 Modo de turma, depois que o `Job` da base fechar:
 
 ```bash
-export KUBECONFIG="$PWD/frota/kc-<guid>"   # caminho ABSOLUTO: os scripts fazem cd
+export KUBECONFIG="$PWD/$(bash scripts/frota.sh kc <guid>)"   # caminho ABSOLUTO: os scripts fazem cd
 bash scripts/preflight.sh core             # a plataforma está de pé?
 bash scripts/tenant.sh turma 30            # user1..user30, quatro por vez (~40 min)
 bash scripts/gitlab-turma.sh confere $(seq -f 'user%g' 1 30)   # cada um lê o roteiro e só o próprio projeto

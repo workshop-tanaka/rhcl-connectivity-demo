@@ -170,7 +170,7 @@ não paga por ela.
    pedido 8zq2q (3 clusters, `workshop-v0.142`, 2026-11-28) expôs, em ordem:
    - o YAML que o RHDP entrega é o ResourceClaim, o admin é `admin` (não o
      kubeadmin) e a API tem CA interna: `frota.sh entra` lê os YAML de
-     `frota/pedidos/`, pina a CA em `frota/ca-<guid>.crt` e entra nos N
+     `frota/pedidos/`, pina a CA na pasta de cada cluster (`ca.crt`) e entra nos N
      clusters de uma vez;
    - a imagem do Job não tem `yq`: o `setup-gitlab.sh` morria nos três
      clusters, 7 min depois do início, com a plataforma inteira no ar

@@ -84,7 +84,7 @@ oc patch application field-content -n openshift-gitops --type=merge \
 **A turma**, depois que o Job da plataforma fechar (10 a 15 min):
 
 ```bash
-export KUBECONFIG=frota/kc-<guid>
+export KUBECONFIG=$(bash scripts/frota.sh kc <guid>)
 bash scripts/preflight.sh core        # a plataforma está de pé?
 bash scripts/tenant.sh turma 30       # user1..user30, quatro por vez (~40 min)
 bash scripts/tenant.sh confere-turma  # o preflight do terminal de cada um

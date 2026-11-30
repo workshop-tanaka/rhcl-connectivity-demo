@@ -22,8 +22,14 @@
 # faixa do ACESSOS.md no .gitignore). Uma linha por ambiente:
 #
 #   # guid        kubeconfig
-#   nsvz5         frota/kc-nsvz5
-#   w4xtj         frota/kc-w4xtj
+#   878wj         frota/pedidos/lk8ss/878wj/kubeconfig
+#   dcrth         frota/avulsos/dcrth/kubeconfig
+#
+# UMA PASTA POR CLUSTER, e tudo dele mora nela: o YAML do pedido (<guid>.yaml),
+# o kubeconfig, a CA pinada (ca.crt) e as medicoes (resultados/<camada>.tsv).
+# A pasta e a do pedido quando ele existe (frota/pedidos/<pedido>/<guid>/); um
+# cluster que nao veio de pedido salvo (dcrth, mz8j7...) fica em
+# frota/avulsos/<guid>/. Apagar um cluster e apagar UMA pasta.
 #
 # O kubeconfig e o que isola um ambiente por inteiro: nenhum script deste repo
 # guarda estado de sessao, todos chamam 'oc' nu. E a regra "self-contained"
@@ -33,11 +39,15 @@
 #   bash scripts/frota.sh lista              # o inventario, e quem responde
 #   bash scripts/frota.sh valida [filtro]    # as duas camadas, em paralelo
 #   bash scripts/frota.sh assina [filtro]    # a tabela para entregar
-#   bash scripts/frota.sh entra               # frota/pedidos/<guid>.yaml (aba Details do RHDP,
-#                                             # um por cluster): kubeconfig + linha no inventario
+#   bash scripts/frota.sh entra               # frota/pedidos/<pedido>/<guid>/<guid>.yaml (aba Details
+#                                             # do RHDP, um por cluster): kubeconfig + linha no inventario
 #   pbpaste | bash scripts/frota.sh entra     # ou os e-mails colados
-#   (a CA de cada cluster e pinada em frota/ca-<guid>.crt no primeiro login;
-#    INSECURE=1 desliga a verificacao, explicitamente)
+#   (a CA de cada cluster e pinada em <pasta do cluster>/ca.crt no primeiro
+#    login; INSECURE=1 desliga a verificacao, explicitamente)
+#   bash scripts/frota.sh kc <guid>           # o caminho do kubeconfig:
+#                                             # export KUBECONFIG=$(bash scripts/frota.sh kc dcrth)
+#   bash scripts/frota.sh arruma              # migra o layout antigo (frota/kc-*, frota/ca-*.crt,
+#                                             # frota/resultados/) para uma pasta por cluster
 #
 #   FROTA=outro.local       outro inventario
 #   CAMADA=core             plataforma em ~15s em vez de ~45s
@@ -51,7 +61,25 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 INV="${FROTA:-frota.local}"
 CAMADA="${CAMADA:-full}"
 LARGURA="${LARGURA:-4}"
-TRAB="frota/resultados"
+TRAB="frota/resultados"   # so o layout ANTIGO; o novo mede na pasta do cluster
+
+# ----- a pasta de um cluster ------------------------------------------------
+# A do pedido quando ha um YAML dele (o 'origem' do entra, ou uma pasta
+# frota/pedidos/**/<guid>/); senao frota/avulsos/<guid>/.
+_dir() { # <guid> [arquivo do pedido]
+  local guid="$1" origem="${2:-}" d
+  if [[ -n "$origem" && -f "$origem" && "$(basename "$(dirname "$origem")")" == "$guid" ]]; then
+    dirname "$origem"; return
+  fi
+  d="$(find frota/pedidos -type d -name "$guid" 2>/dev/null | head -1)"
+  if [[ -n "$d" ]]; then printf '%s\n' "$d"; else printf 'frota/avulsos/%s\n' "$guid"; fi
+}
+# onde mora a medicao de uma camada: ao lado do kubeconfig (layout novo) ou
+# em frota/resultados/<guid>.<camada>.tsv (kubeconfig ainda no layout antigo)
+_med() { # <guid> <kubeconfig> <camada>
+  if [[ "$(basename "$2")" == "kubeconfig" ]]; then printf '%s/resultados/%s.tsv\n' "$(dirname "$2")" "$3"
+  else printf '%s/%s.%s.tsv\n' "$TRAB" "$1" "$3"; fi
+}
 
 if [[ -t 1 ]]; then
   _RED=$'\033[0;31m'; _GRN=$'\033[0;32m'; _YEL=$'\033[0;33m'; _BLU=$'\033[0;34m'
@@ -77,7 +105,8 @@ _inv() { # <filtro>
 # da a RETOMABILIDADE que a secao 5 do FROTA pede -- reexecutar nao perde o que
 # ja foi medido.
 _mede() { # <guid> <kubeconfig> <modo> -> arquivo de saida
-  local guid="$1" kc="$2" modo="$3" out="${TRAB}/${1}.${3}.tsv"
+  local guid="$1" kc="$2" modo="$3" out; out="$(_med "$1" "$2" "$3")"
+  mkdir -p "$(dirname "$out")"
   if [[ ! -r "$kc" ]]; then
     printf 'FALHA\tinventario\tkubeconfig ilegivel: %s\toc login --kubeconfig=%s\nRESUMO\t-\tfalhas=1 avisos=0\t%s\n' \
       "$kc" "$kc" "$modo" > "$out"
@@ -165,7 +194,8 @@ PYEOF
       # o YAML do PEDIDO (kind Workshop) nao tem cluster -- so os filhos tem
       _nota "sem URL de API em ${origem} (o YAML do pedido, nao de um cluster) -- ignorado"; continue
     fi
-    n=$((n+1)); kc="frota/kc-${guid}"
+    n=$((n+1))
+    local dir; dir="$(_dir "$guid" "$origem")"; mkdir -p "$dir"; kc="${dir}/kubeconfig"
     if [[ "$senha" == "-" ]]; then
       printf '    %-8s %ssem senha de admin%s em %s -- oc login --kubeconfig=%s a mao\n' "$guid" "$_YEL" "$_RST" "$origem" "$kc"; continue
     fi
@@ -174,10 +204,10 @@ PYEOF
     # interna que nenhuma maquina conhece -- e o motivo de todo kubeconfig antigo
     # desta pasta ter nascido com insecure-skip-tls-verify. Em vez disso, o
     # servidor entrega a cadeia inteira (folha + signer) no handshake; ela e
-    # gravada UMA vez em frota/ca-<guid>.crt (confianca no primeiro uso, com a
+    # gravada UMA vez em <pasta do cluster>/ca.crt (confianca no primeiro uso, com a
     # impressao digital impressa) e pinada no login. Um servidor trocado depois
     # disso falha em vez de passar. INSECURE=1 continua como opt-in explicito.
-    local ca="frota/ca-${guid}.crt" host; host="${url#https://}"; host="${host%%:*}"
+    local ca="${dir}/ca.crt" host; host="${url#https://}"; host="${host%%:*}"
     if [[ ! -s "$ca" ]]; then
       openssl s_client -connect "${host}:6443" -servername "$host" -showcerts </dev/null 2>/dev/null \
         | awk '/BEGIN CERT/,/END CERT/' > "$ca"
@@ -191,7 +221,11 @@ PYEOF
          >/dev/null 2>"$tmp.err"; then
       chmod 600 "$kc"
       # colunas 3+ sao informativas ('_inv' le so guid e kubeconfig)
-      grep -qE "^${guid}[[:space:]]" "$INV" || printf '%-8s %-16s %s\n' "$guid" "$kc" "$showroom" >> "$INV"
+      # linha velha do mesmo guid (outro caminho) sai; a nova entra
+      if grep -qE "^${guid}[[:space:]]" "$INV"; then
+        awk -v g="$guid" '$1!=g' "$INV" > "$INV.tmp" && mv "$INV.tmp" "$INV"
+      fi
+      printf '%-8s %-40s %s\n' "$guid" "$kc" "$showroom" >> "$INV"
       printf '    %-8s %slogado%s como %s  %s%s\n' "$guid" "$_GRN" "$_RST" "$user" "$kc" "${showroom:+  $showroom}"; ok=$((ok+1))
     else
       printf '    %-8s %sLOGIN FALHOU%s  %s\n' "$guid" "$_RED" "$_RST" "$(tail -1 "$tmp.err")"
@@ -217,7 +251,6 @@ cmd_lista() {
 
 cmd_valida() {
   local filtro="${1:-}" guid kc n=0 lote=0
-  mkdir -p "$TRAB"
   _sec "Validando (camada de plataforma: ${CAMADA}; ${LARGURA} de cada vez)"
 
   # Paralelismo em LOTE, e nao 'wait -n': o bash 3.2 do macOS nao tem -n, e
@@ -239,8 +272,8 @@ cmd_valida() {
   while read -r guid kc; do
     [[ -n "$guid" ]] || continue
     local fp fs ap as est cor
-    fp="$(_falhas "${TRAB}/${guid}.${CAMADA}.tsv")"; ap="$(_avisos "${TRAB}/${guid}.${CAMADA}.tsv")"
-    fs="$(_falhas "${TRAB}/${guid}.showroom.tsv")";  as="$(_avisos "${TRAB}/${guid}.showroom.tsv")"
+    fp="$(_falhas "$(_med "$guid" "$kc" "$CAMADA")")"; ap="$(_avisos "$(_med "$guid" "$kc" "$CAMADA")")"
+    fs="$(_falhas "$(_med "$guid" "$kc" showroom)")";  as="$(_avisos "$(_med "$guid" "$kc" showroom)")"
     if [[ "$fp" -gt 0 || "$fs" -gt 0 ]]; then
       est="quebrado"; cor="$_RED"; quebrado=$((quebrado+1))
     elif [[ "$ap" -gt 0 || "$as" -gt 0 ]]; then
@@ -254,28 +287,27 @@ cmd_valida() {
     # diria nada acionavel com vinte ambientes.
     if [[ "$est" != "pronto" ]]; then
       awk -F'\t' -v ind='        ' '$1=="FALHA"||$1=="AVISO"{printf "%s%-6s %-34s %s\n", ind, $1, substr($2,1,34), substr($3,1,70)}' \
-        "${TRAB}/${guid}.${CAMADA}.tsv" "${TRAB}/${guid}.showroom.tsv"
+        "$(_med "$guid" "$kc" "$CAMADA")" "$(_med "$guid" "$kc" showroom)"
     fi
   done < <(_inv "$filtro")
 
   _sec "Onda"
   printf '    %s%d pronto%s  %s%d degradado%s  %s%d quebrado%s   de %d\n' \
     "$_GRN" "$pronto" "$_RST" "$_YEL" "$degradado" "$_RST" "$_RED" "$quebrado" "$_RST" "$n"
-  _nota "medicoes cruas em ${TRAB}/ -- 'assina' monta a tabela sem remedir"
+  _nota "medicoes cruas em <pasta do cluster>/resultados/ -- 'assina' monta a tabela sem remedir"
   [[ "$quebrado" -eq 0 ]] || return 1
   return 0
 }
 
 cmd_assina() {
   local filtro="${1:-}" guid kc n=0
-  [[ -d "$TRAB" ]] || _die "nenhuma medicao em ${TRAB}/ -- rode 'valida' primeiro"
   printf '\n| ambiente | plataforma | workshop | veredito |\n'
   printf '| --- | --- | --- | --- |\n'
   while read -r guid kc; do
     [[ -n "$guid" ]] || continue
     local fp ap fs as est
-    fp="$(_falhas "${TRAB}/${guid}.${CAMADA}.tsv" 2>/dev/null)"; ap="$(_avisos "${TRAB}/${guid}.${CAMADA}.tsv" 2>/dev/null)"
-    fs="$(_falhas "${TRAB}/${guid}.showroom.tsv" 2>/dev/null)";  as="$(_avisos "${TRAB}/${guid}.showroom.tsv" 2>/dev/null)"
+    fp="$(_falhas "$(_med "$guid" "$kc" "$CAMADA")" 2>/dev/null)"; ap="$(_avisos "$(_med "$guid" "$kc" "$CAMADA")" 2>/dev/null)"
+    fs="$(_falhas "$(_med "$guid" "$kc" showroom)" 2>/dev/null)";  as="$(_avisos "$(_med "$guid" "$kc" showroom)" 2>/dev/null)"
     # -1 = medicao ausente. Nao se assina o que nao se mediu.
     if [[ "${fp:--1}" -lt 0 || "${fs:--1}" -lt 0 ]]; then est="**nao medido**"
     elif [[ "$fp" -gt 0 || "$fs" -gt 0 ]]; then est="**quebrado**"
@@ -289,10 +321,59 @@ cmd_assina() {
   _nota "${n} ambiente(s). A versao de cada um sai de 'KUBECONFIG=<kc> bash scripts/versoes.sh --md'."
 }
 
+# ----- o caminho do kubeconfig de um cluster --------------------------------
+cmd_kc() {
+  local guid="${1:-}" kc
+  [[ -n "$guid" ]] || _die "uso: bash scripts/frota.sh kc <guid>"
+  kc="$(_inv | awk -v g="$guid" '$1==g{print $2; exit}')"
+  [[ -n "$kc" ]] || kc="$(_dir "$guid")/kubeconfig"
+  [[ -r "$kc" ]] || _die "sem kubeconfig para ${guid} (procurei ${kc}) -- 'bash scripts/frota.sh entra'"
+  printf '%s\n' "$kc"
+}
+
+# ----- do layout antigo (tudo solto em frota/) para uma pasta por cluster ---
+# Idempotente: o que ja esta no lugar fica. O kubeconfig referencia a CA por
+# caminho RELATIVO a ele ('certificate-authority: ca-<guid>.crt'), entao a
+# linha e reescrita junto com a mudanca de nome.
+cmd_arruma() {
+  local kc guid dir m n=0
+  for kc in frota/kc-*; do
+    [[ -f "$kc" ]] || continue
+    guid="${kc#frota/kc-}"; dir="$(_dir "$guid")"; mkdir -p "$dir"
+    mv "$kc" "${dir}/kubeconfig"; chmod 600 "${dir}/kubeconfig"
+    if [[ -f "frota/ca-${guid}.crt" ]]; then
+      mv "frota/ca-${guid}.crt" "${dir}/ca.crt"
+      sed -i.bak "s#certificate-authority: .*ca-${guid}\.crt#certificate-authority: ca.crt#" "${dir}/kubeconfig" \
+        && rm -f "${dir}/kubeconfig.bak"
+    fi
+    for m in "$TRAB/${guid}".*.tsv; do
+      [[ -f "$m" ]] || continue
+      mkdir -p "${dir}/resultados"; mv "$m" "${dir}/resultados/${m##*/${guid}.}"
+    done
+    if grep -qE "^${guid}[[:space:]]" "$INV"; then
+      awk -v g="$guid" -v k="${dir}/kubeconfig" '$1==g{$2=k} {print}' "$INV" > "$INV.tmp" && mv "$INV.tmp" "$INV"
+    fi
+    printf '    %-8s -> %s/\n' "$guid" "$dir"; n=$((n+1))
+  done
+  for m in frota/ca-*.crt; do  # CA sem kubeconfig: vai para a pasta do guid
+    [[ -f "$m" ]] || continue
+    guid="${m#frota/ca-}"; guid="${guid%.crt}"; dir="$(_dir "$guid")"; mkdir -p "$dir"; mv "$m" "${dir}/ca.crt"
+  done
+  for m in "$TRAB"/*.tsv; do  # medicao de cluster sem kubeconfig: idem
+    [[ -f "$m" ]] || continue
+    guid="${m##*/}"; guid="${guid%%.*}"; dir="$(_dir "$guid")"; mkdir -p "${dir}/resultados"
+    mv "$m" "${dir}/resultados/${m##*/${guid}.}"
+  done
+  rmdir "$TRAB" 2>/dev/null || true
+  _nota "${n} cluster(s) arrumado(s); inventario ${INV} atualizado."
+}
+
 case "${1:-lista}" in
   lista|status) cmd_lista "${2:-}" ;;
   valida|check) cmd_valida "${2:-}" ;;
   assina|tabela) cmd_assina "${2:-}" ;;
   entra|login)   shift; cmd_entra "$@" ;;
-  *) printf 'uso: bash scripts/frota.sh [lista|valida|assina|entra] [filtro]\n' >&2; exit 2 ;;
+  kc)            cmd_kc "${2:-}" ;;
+  arruma)        cmd_arruma ;;
+  *) printf 'uso: bash scripts/frota.sh [lista|valida|assina|entra|kc|arruma] [filtro]\n' >&2; exit 2 ;;
 esac

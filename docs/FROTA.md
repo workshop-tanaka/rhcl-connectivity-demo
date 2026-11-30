@@ -161,27 +161,41 @@ lentidão.
 
 ### Fase 2 · Colher o kubeconfig
 
-Um `oc login --kubeconfig=frota/kc-<guid>` por ambiente. O caminho curto é
-guardar a aba **Details** de cada pedido do RHDP, o YAML com a URL da API, a
-senha do kubeadmin e a URL do Showroom, em `frota/pedidos/<guid>.yaml`. A
-pasta `frota/` já é gitignored, na mesma faixa do `ACESSOS.md`. Depois:
+Um kubeconfig por ambiente, numa **pasta por cluster**. O caminho curto é
+guardar a aba **Details** de cada cluster do pedido do RHDP, o YAML com a URL
+da API, o usuário admin e a URL do Showroom, em
+`frota/pedidos/<pedido>/<guid>/<guid>.yaml`. A pasta `frota/` já é
+gitignored, na mesma faixa do `ACESSOS.md`. Depois:
 
 ```bash
-bash scripts/frota.sh entra              # lê frota/pedidos/*.yaml
+bash scripts/frota.sh entra              # lê frota/pedidos/**/*.yaml
 pbpaste | bash scripts/frota.sh entra    # ou os e-mails colados, sem arquivo
 ```
 
 Por arquivo, o guid sai da URL da API e usuário e senha vêm das chaves
 `openshift_cluster_admin_*` (no ocp-field-asset o admin é `admin`, não o
-kubeadmin). Um pedido de N clusters pode ficar como o RHDP o entrega,
-`frota/pedidos/<pedido>/<guid>/<guid>.yaml`: a busca é recursiva e o YAML do
-pedido em si, sem cluster, é ignorado com aviso. Cada login grava o próprio
-`frota/kc-<guid>` (0600) e a linha no `frota.local`, com a URL do Showroom
-como coluna informativa.
+kubeadmin). A busca é recursiva e o YAML do pedido em si (o `Workshop`, sem
+cluster) é ignorado com aviso. Tudo de um cluster mora na pasta dele:
+
+```
+frota/pedidos/<pedido>/<guid>/
+  <guid>.yaml        # a aba Details do RHDP
+  kubeconfig         # 0600, gravado pelo entra
+  ca.crt             # a CA pinada no primeiro login
+  resultados/        # full.tsv e showroom.tsv, gravados pelo valida
+frota/avulsos/<guid>/  # o mesmo, para cluster que não veio de pedido salvo
+```
+
+Apagar um cluster é apagar uma pasta. O `entra` acrescenta a linha no
+`frota.local`, com a URL do Showroom como coluna informativa, e
+`bash scripts/frota.sh kc <guid>` devolve o caminho do kubeconfig
+(`export KUBECONFIG=$(bash scripts/frota.sh kc <guid>)`). Uma pasta `frota/`
+no layout antigo (`kc-*`, `ca-*.crt` e `resultados/` soltos) vira esse com
+`bash scripts/frota.sh arruma`.
 
 A API desses clusters é assinada pela CA interna `kube-apiserver-lb-signer`,
 que nenhuma máquina conhece. Em vez de desligar a verificação, o `entra` grava
-a cadeia servida no primeiro contato em `frota/ca-<guid>.crt`, imprime a
+a cadeia servida no primeiro contato em `ca.crt`, na pasta do cluster, imprime a
 impressão digital e pina o login nela: um servidor trocado depois falha em vez
 de passar. Um pedido sem senha legível vira aviso, e o login daquele é à mão.
 É o passo que torna **tudo depois dele** paralelo e não-interativo.
@@ -236,8 +250,8 @@ Uma linha por ambiente, **não versionado** — segue a faixa do `ACESSOS.md` e 
 credencial viva.
 
 ```
-# frota.local — guid  api_url  kubeconfig  showroom_url
-nsvz5  https://api.cluster-nsvz5....:6443  frota/kc-nsvz5  https://showroom-...
+# frota.local — guid  kubeconfig  showroom_url
+nsvz5  frota/pedidos/<pedido>/nsvz5/kubeconfig  https://showroom-...
 ```
 
 O manifesto da onda (§4) é o oposto: carrega **decisão**, não ambiente, e por
