@@ -114,6 +114,11 @@ spec:
                 - tracing-system
                 - ingress-gateway
                 - echo-api
+                # a API que o participante publica na parte 1.7. Pelo nome, e
+                # nao por rhcl.demo/lab: esse rotulo marca laboratorio dos
+                # Extras, e o preflight o acusa como esquecido no ar (e o
+                # labs.sh limpa o apagaria).
+                - echo-exposta
 ---
 apiVersion: sailoperator.io/v1
 kind: IstioCNI
