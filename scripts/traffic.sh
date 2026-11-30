@@ -140,6 +140,20 @@ _load_keys() {
     done < <(_keys_by "$ns" "$sel")
   fi
   [[ ${#TIERS[@]} -gt 0 ]] || _die "nenhum Secret com 'app: partner' em ${ns}. Aplicou 'oc apply -k ${OVERLAY}'?"
+  # ORDEM DO CONTRATO, do menor plano ao maior: free, silver, gold (e o que
+  # mais houver, depois). O oc devolve os Secrets em ordem alfabetica, e a
+  # tela saia free, gold, silver -- o leitor procurava a escada e via um
+  # degrau fora do lugar (pedido do autor, 2026-11-30).
+  local -a _t=() _k=() ; local _o _i
+  for _o in free silver gold; do
+    for _i in "${!TIERS[@]}"; do
+      [[ "${TIERS[$_i]}" == "$_o" ]] && { _t+=("${TIERS[$_i]}"); _k+=("${KEYS[$_i]}"); }
+    done
+  done
+  for _i in "${!TIERS[@]}"; do
+    case "${TIERS[$_i]}" in free|silver|gold) ;; *) _t+=("${TIERS[$_i]}"); _k+=("${KEYS[$_i]}") ;; esac
+  done
+  TIERS=("${_t[@]}"); KEYS=("${_k[@]}")
 }
 
 # Chave de um tier, pelo nome. Usado pelos modos que escolhem tier a tier em
