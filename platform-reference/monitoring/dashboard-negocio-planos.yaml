@@ -182,7 +182,7 @@ spec:
         {
           "type": "bargauge",
           "title": "Cota diaria consumida por plano (%)",
-          "description": "A rajada (3/10s, 10/10s, 30/10s) e o que a plateia ve; a COTA do dia (50, 500, 5000) e o que fecha contrato -- e a que esgota sem aviso durante o ensaio. Aproximacao por increase[24h] contra a cota do PlanPolicy: pode passar de 100% depois de um restart do Limitador, porque os contadores dele sao in-memory e o Prometheus nao zera junto. Numero exato: bash scripts/traffic.sh metrics.",
+          "description": "A rajada (3/10s, 10/10s, 30/10s) e o que a plateia ve; a COTA do dia (1000, 10000, 100000 -- os daily de base/policies-plans/travels-plans.yaml; mudou la, muda aqui) e o que fecha contrato -- e a que esgota sem aviso durante o ensaio. Aproximacao por increase[24h] contra a cota do PlanPolicy: pode passar de 100% depois de um restart do Limitador, porque os contadores dele sao in-memory e o Prometheus nao zera junto. Numero exato: bash scripts/traffic.sh metrics.",
           "gridPos": {"h": 6, "w": 24, "x": 0, "y": 17},
           "datasource": {"type": "prometheus", "uid": "${datasource}"},
           "fieldConfig": {
@@ -199,7 +199,7 @@ spec:
           "targets": [
             {
               "datasource": {"type": "prometheus", "uid": "${datasource}"},
-              "expr": "100 * (sum by (plan) (increase(authorized_calls{plan=\"free\"}[24h])) / 50 or sum by (plan) (increase(authorized_calls{plan=\"silver\"}[24h])) / 500 or sum by (plan) (increase(authorized_calls{plan=\"gold\"}[24h])) / 5000)",
+              "expr": "100 * (sum by (plan) (increase(authorized_calls{plan=\"free\"}[24h])) / 1000 or sum by (plan) (increase(authorized_calls{plan=\"silver\"}[24h])) / 10000 or sum by (plan) (increase(authorized_calls{plan=\"gold\"}[24h])) / 100000)",
               "legendFormat": "{{plan}}",
               "instant": true
             }
