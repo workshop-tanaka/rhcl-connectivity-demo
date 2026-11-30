@@ -1,7 +1,17 @@
 # PASSO 1 -- a aplicacao. Um servidor HTTP que devolve um JSON fixo, e o
 # Service dela. Nada aqui fala de seguranca, de limite ou de quem pode chamar:
 # e o que uma equipe de aplicacao entrega no primeiro dia.
-# O namespace 'echo-exposta' ja existe no seu ambiente.
+# O namespace nasce aqui: o cluster e seu, e a equipe de aplicacao abre o
+# proprio projeto. Sem istio-injection, de proposito -- a API nova ainda nao
+# esta no Service Mesh, e a parte mostra o que isso muda.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: echo-exposta
+  labels:
+    rhcl.demo/proposito: api-exposta
+  annotations: {rhcl.demo/autor: Sandro Tanaka}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
