@@ -487,7 +487,23 @@ if app_id:
         # Synced em modo observacao (2026-08-31).
         manif_src = os.path.join(ROOT_REPO, "platform-reference",
                                  "travel-packages", "06-eap.yaml")
-        if APPS_DOMAIN and os.path.isfile(manif_src):
+        # SO COM O OPERATOR DO WILDFLY NO CLUSTER. O manifests/ e um
+        # WildFlyServer; sem a CRD (instancia unica sem as pesadas -- o padrao
+        # desde a Opcao C), o AppSet gerava travel-travel-packages e o Argo o
+        # deixava OutOfSync/Missing com "failed to discover server resources
+        # for group version wildfly.org/v1alpha1" (os 20 clusters do lk8ss e
+        # do tfdqv, 2026-11-30). Sem a CRD o manifests/ sai do projeto, e o
+        # AppSet nem gera a Application. 'provision.sh pacotes entrega' e
+        # depois 'gitlab' de novo o trazem de volta.
+        import subprocess
+        tem_wildfly = DRY or subprocess.run(
+            ["oc", "get", "crd", "wildflyservers.wildfly.org"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        manif_remover = []
+        if not tem_wildfly:
+            warn("sem a CRD WildFlyServer (pesadas desligadas) -- travel-packages sem manifests/, o Argo nao o gera")
+            manif_remover = [os.path.join("manifests", "06-eap.yaml")]
+        if APPS_DOMAIN and os.path.isfile(manif_src) and tem_wildfly:
             import tempfile
             imagem = f"registry-quay-quay.{APPS_DOMAIN}/rhcl/travel-packages"
             pkg_host = f"pacotes-travels.{APPS_DOMAIN}"
@@ -500,11 +516,12 @@ if app_id:
             tmp.write(texto); tmp.close()
             codigo.append((os.path.join("manifests", "06-eap.yaml"), tmp.name))
             print("  [*] manifests/06-eap.yaml renderizado (AppSet descobre; aba Argo CD)")
-        else:
+        elif tem_wildfly:
             warn("sem dominio ou sem 06-eap.yaml -- manifests/ nao semeado; a aba Argo CD do travel-packages fica apagada")
         print(f"  [*] {len(codigo)} arquivo(s) em apps/travel-packages")
         semeia(app_id, app_path, codigo,
-               "Semeadura do servico travel-packages a partir de apps/ (+ manifests/ renderizado)")
+               "Semeadura do servico travel-packages a partir de apps/ (+ manifests/ renderizado)",
+               remover=manif_remover)
 
 # ----- 3c. um repositorio por servico do travel-agency ----------------------
 # POR QUE UM PROJETO POR SERVICO: o decorator "edit code" do Topology aponta

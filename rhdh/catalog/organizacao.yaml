@@ -157,6 +157,27 @@ spec:
   memberOf:
     - group:default/platform-team
 ---
+# Quem PROPOE. Developer em rhcl/apis e na esteira: abre merge request, nao
+# faz merge. Existe no Keycloak desde o setup-identity.sh; faltava aqui, e o
+# login OIDC dele no portal falhava com "unable to resolve user identity" --
+# o resolver casa o preferred_username com User:default/<nome> (g8r9q,
+# 2026-11-30). Toda persona do Keycloak precisa da sua entidade User.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: app-dev
+  description: Desenvolvedor da aplicacao. Propoe por merge request; nao aprova.
+  labels:
+    rhcl.demo/origem: repo
+  tags:
+    - rhcl
+spec:
+  profile:
+    displayName: Desenvolvedor da Aplicacao
+    email: app-dev@travel-agency.demo
+  # fora do platform-team de proposito: e o time que aprova
+  memberOf: []
+---
 apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
