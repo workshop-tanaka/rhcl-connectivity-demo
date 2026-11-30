@@ -1,4 +1,4 @@
-# DESAFIO da parte "A promocao acontecendo, ao vivo": o VirtualService do
+# Passo 5 da parte "A promocao acontecendo, ao vivo": o VirtualService do
 # discounts com 100% na v1 e 0% na v2.
 #
 # O rollback: tudo na v1, a v2 declarada com peso zero. O pod da v2 nao sai

@@ -1,4 +1,4 @@
-# DESAFIO da parte "Circuit breaker": SO a segunda metade -- o
+# Passo 2 da parte "Circuit breaker": SO a segunda metade -- o
 # outlierDetection, sem connectionPool.
 #
 # Com o passo 1 os 503 vinham da fila: uma conexao e uma pendente, e o resto

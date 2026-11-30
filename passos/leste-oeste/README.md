@@ -10,12 +10,12 @@ outro dono. Nenhum precisa do hostname do cluster.
 | `01-mtls-permissive.yaml` | a `PeerAuthentication` `travel-agency-mtls` em `PERMISSIVE` (o contraste) | a sonda sem sidecar completa a conexão e recebe `403` da `AuthorizationPolicy` |
 | `02-mtls-strict.yaml` | a mesma, em `STRICT` -- o estado base | a sonda nem fala HTTP: `HTTP=000 exit=56` |
 | `03-divisao-90-10.yaml` | o `VirtualService` `discounts` com 90/10 -- o estado base | antes dele (apagado), o Service faz round-robin, ~50/50 |
-| `04-desafio-travels-tambem.yaml` | a `AuthorizationPolicy` `discounts-only-sellers` com o SA do `travels` a mais | o `travels` passa de `403` para `200` no `discounts` |
+| `04-travels-tambem.yaml` | a `AuthorizationPolicy` `discounts-only-sellers` com o SA do `travels` a mais | o `travels` passa de `403` para `200` no `discounts` |
 
 Aplicar: `oc apply -f passos/leste-oeste/<arquivo>`. Os arquivos 02 e 03 são
 cópias de `base/mesh/`; desfazer tudo é devolver o estado base:
 `oc apply -k base/mesh/` (ou `bash scripts/demo.sh mesh_base`, que não toca a
-`AuthorizationPolicy` -- depois do desafio, use o `-k`).
+`AuthorizationPolicy` -- depois do passo 4, use o `-k`).
 
 No `cluster-27zfm`, em 2026-11-28: a sonda deu `HTTP=403 exit=0` em
 `PERMISSIVE` e `HTTP=000 exit=56` em `STRICT`; sem o `VirtualService` o

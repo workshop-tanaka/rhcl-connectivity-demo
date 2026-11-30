@@ -28,7 +28,7 @@
 # Uso:
 #   bash scripts/negado.sh              # as seis, guiadas
 #   bash scripts/negado.sh 3            # so uma estacao
-#   bash scripts/negado.sh desafio      # sorteia uma; voce diagnostica
+#   bash scripts/negado.sh sorteia      # sorteia uma; voce diagnostica ('desafio' tambem vale)
 #   bash scripts/negado.sh tabela       # a cola, para levar embora
 set -uo pipefail
 # O NEGA-TUDO que vale para a rota: o do Gateway proprio (modo de sempre) ou
@@ -279,11 +279,11 @@ tabela() {
 EOF
 }
 
-desafio() {
+sorteia() {
   local n; n=$(( (RANDOM % 6) + 1 ))
   # sem Service Mesh a estacao 5 nao produz recusa: nao ha o que diagnosticar
   if [[ $n -eq 5 ]] && ! _tem_sidecar "$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"; then n=4; fi
-  printf '\n  %sDESAFIO — uma das seis estacoes, sorteada%s\n' "$_BLD$_CYA" "$_RST"
+  printf '\n  %sSORTEIO — uma das seis estacoes%s\n' "$_BLD$_CYA" "$_RST"
   _nota "Voce ve so o sintoma. Diga onde parou. Nada muda de estado."
   case $n in
     1) _cmd "curl https://api-que-nao-existe.exemplo.invalid/travels"
@@ -318,8 +318,8 @@ desafio() {
 
 case "${1:-tudo}" in
   1|2|3|4|5|6) "e$1" ;;
-  desafio) desafio ;;
+  sorteia|desafio) sorteia ;;
   tabela)  tabela ;;
   tudo)    e1; e2; e3; e4; e5; e6; tabela ;;
-  *) echo "uso: bash scripts/negado.sh [tudo|1..6|desafio|tabela]" >&2; exit 1 ;;
+  *) echo "uso: bash scripts/negado.sh [tudo|1..6|sorteia|tabela]" >&2; exit 1 ;;
 esac

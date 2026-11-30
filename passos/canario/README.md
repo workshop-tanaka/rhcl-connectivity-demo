@@ -11,7 +11,7 @@ de `base/mesh/virtualservice-discounts.yaml`, mudando só os dois pesos;
 | `02-v2-50.yaml` | 50 / 50 | meio a meio -- decidido, não por round-robin |
 | `03-v2-75.yaml` | 25 / 75 | a v2 vira maioria |
 | `04-v2-100.yaml` | 0 / 100 | promoção completa; o pod da v1 continua `Running` |
-| `05-desafio-rollback.yaml` | 100 / 0 | o rollback, pelo mesmo arquivo |
+| `05-rollback.yaml` | 100 / 0 | o rollback, pelo mesmo arquivo |
 
 Aplicar: `oc apply -f passos/canario/<arquivo>`; conferir com
 `bash scripts/traffic.sh mesh-split` (20 chamadas pela borda, e a divisão

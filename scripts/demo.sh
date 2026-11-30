@@ -163,7 +163,7 @@ Passos extras, fora do default (cada um roda sozinho):
   papeis   Quem pode o que -- as duas personas do Gateway API (6 min)
   negado   Onde a requisicao morreu                   (8 min, roda sozinho)
              seis estacoes com a assinatura de cada uma, e o que cada sintoma
-             ja permite DESCARTAR. Tem modo desafio: sorteia uma e voce
+             ja permite DESCARTAR. Tem modo sorteio: sorteia uma e voce
              diagnostica. Nao muda estado.
   auditoria  Quatro perguntas, quatro fontes             (6 min, depois de papeis)
              o audit log, os managedFields, o Argo e a metrica -- e o que
@@ -1308,7 +1308,7 @@ step_negado() {
   _do bash "scripts/negado.sh"
   echo
   _log "uma estacao so: bash scripts/negado.sh 3"
-  _log "o desafio (sorteia uma, voce diagnostica): bash scripts/negado.sh desafio"
+  _log "sorteia uma, voce diagnostica: bash scripts/negado.sh sorteia"
 }
 
 step_auditoria() {

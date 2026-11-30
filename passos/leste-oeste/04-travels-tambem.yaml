@@ -1,4 +1,4 @@
-# DESAFIO da parte "A borda nao e a unica fronteira": a mesma
+# Passo 4 da parte "A borda nao e a unica fronteira": a mesma
 # AuthorizationPolicy de base/mesh/authorizationpolicy-discounts.yaml, com UM
 # principal a mais -- o ServiceAccount 'default', que e o do travels.
 #
@@ -30,5 +30,5 @@ spec:
         - source:
             principals:
               - cluster.local/ns/travel-agency/sa/discount-access-sa
-              # a linha do desafio: o SA do travels
+              # a linha a mais: o SA do travels
               - cluster.local/ns/travel-agency/sa/default
