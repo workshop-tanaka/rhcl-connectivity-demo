@@ -186,7 +186,10 @@ frota/pedidos/<pedido>/<guid>/
 frota/avulsos/<guid>/  # o mesmo, para cluster que não veio de pedido salvo
 ```
 
-Apagar um cluster é apagar uma pasta. O `entra` acrescenta a linha no
+Cluster destruído não se apaga: `bash scripts/frota.sh aposenta <guid>`
+move a pasta inteira para `frota/arquivo/` (mesmo caminho relativo, com o
+YAML do pedido e as medições) e comenta a linha no `frota.local`. O `valida`
+para de esperar o timeout dele e o histórico fica. O `entra` acrescenta a linha no
 `frota.local`, com a URL do Showroom como coluna informativa, e
 `bash scripts/frota.sh kc <guid>` devolve o caminho do kubeconfig
 (`export KUBECONFIG=$(bash scripts/frota.sh kc <guid>)`). Uma pasta `frota/`

@@ -46,6 +46,8 @@
 #    login; INSECURE=1 desliga a verificacao, explicitamente)
 #   bash scripts/frota.sh kc <guid>           # o caminho do kubeconfig:
 #                                             # export KUBECONFIG=$(bash scripts/frota.sh kc dcrth)
+#   bash scripts/frota.sh aposenta <guid>...  # cluster destruido: a pasta vai para frota/arquivo/
+#                                             # e a linha do inventario vira comentario (historico fica)
 #   bash scripts/frota.sh arruma              # migra o layout antigo (frota/kc-*, frota/ca-*.crt,
 #                                             # frota/resultados/) para uma pasta por cluster
 #
@@ -368,6 +370,32 @@ cmd_arruma() {
   _nota "${n} cluster(s) arrumado(s); inventario ${INV} atualizado."
 }
 
+# ----- aposentar: o cluster morreu, o historico fica -----------------------
+# Um cluster destruido no inventario atrasa o 'valida' (cada oc espera o
+# timeout) e entra na contagem como 'quebrado'. Apagar perde o YAML do pedido
+# e as medicoes. O meio-termo: a pasta vai inteira para frota/arquivo/ (o
+# mesmo caminho relativo) e a linha vira '# aposentado <data>: ...', que o
+# _inv ja ignora. Quando o pedido fica sem cluster vivo, a pasta dele vai junto.
+cmd_aposenta() {
+  [[ $# -gt 0 ]] || _die "uso: bash scripts/frota.sh aposenta <guid> [<guid>...]"
+  local guid dir dest ped hoje; hoje="$(date +%Y-%m-%d)"
+  for guid in "$@"; do
+    dir="$(_dir "$guid")"
+    if [[ -d "$dir" ]]; then
+      dest="frota/arquivo/${dir#frota/}"; mkdir -p "$(dirname "$dest")"
+      rm -rf "$dest"; mv "$dir" "$dest"
+      ped="$(dirname "$dir")"
+      if [[ "$ped" == frota/pedidos/* ]] && [[ -z "$(find "$ped" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]]; then
+        mkdir -p "frota/arquivo/${ped#frota/}"; mv "$ped"/* "frota/arquivo/${ped#frota/}/" 2>/dev/null; rmdir "$ped"
+      fi
+    fi
+    if grep -qE "^${guid}[[:space:]]" "$INV"; then
+      awk -v g="$guid" -v h="$hoje" '$1==g{print "# aposentado " h ": " $0; next} {print}' "$INV" > "$INV.tmp" && mv "$INV.tmp" "$INV"
+    fi
+    printf '    %-8s aposentado -> %s\n' "$guid" "${dest:-(sem pasta)}"; dest=""
+  done
+}
+
 case "${1:-lista}" in
   lista|status) cmd_lista "${2:-}" ;;
   valida|check) cmd_valida "${2:-}" ;;
@@ -375,5 +403,6 @@ case "${1:-lista}" in
   entra|login)   shift; cmd_entra "$@" ;;
   kc)            cmd_kc "${2:-}" ;;
   arruma)        cmd_arruma ;;
-  *) printf 'uso: bash scripts/frota.sh [lista|valida|assina|entra|kc|arruma] [filtro]\n' >&2; exit 2 ;;
+  aposenta)      shift; cmd_aposenta "$@" ;;
+  *) printf 'uso: bash scripts/frota.sh [lista|valida|assina|entra|kc|arruma|aposenta] [filtro]\n' >&2; exit 2 ;;
 esac
