@@ -27,6 +27,7 @@ spec:
         apiName:
           title: Nome do APIProduct
           type: string
+          default: reservas
           description: >-
             O nome do APIProduct no cluster -- que e tambem o nome do servico
             gerado pelo template 1. Confira em: oc get apiproduct -A
@@ -35,11 +36,13 @@ spec:
         apiNamespace:
           title: Namespace do APIProduct
           type: string
+          default: reservas
           description: O namespace onde o produto foi publicado.
           pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'
         repoUrl:
           title: Repositorio da API
           type: string
+          default: __GITLAB_HOST__?owner=rhcl/apis&repo=reservas
           description: >-
             E onde o pull request sera aberto. E o repo que o template 1 criou.
           ui:field: RepoUrlPicker
@@ -88,11 +91,13 @@ spec:
         consumer:
           title: Consumidor
           type: string
+          default: globex-travel
           description: Identificador do parceiro ou time (vira o nome do APIKey).
           pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'
         email:
           title: E-mail de contato
           type: string
+          default: globex@example.invalid
         planTier:
           title: Plano
           type: string
@@ -105,6 +110,7 @@ spec:
         useCase:
           title: Caso de uso
           type: string
+          default: Consultar disponibilidade de reservas para os pacotes da Globex Travel.
           description: Aparece na tela de aprovacao — e o que o dono da API le antes de decidir.
           ui:widget: textarea
 

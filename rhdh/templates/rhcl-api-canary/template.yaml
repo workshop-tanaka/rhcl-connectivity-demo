@@ -28,11 +28,13 @@ spec:
         name:
           title: Nome do servico
           type: string
+          default: reservas
           pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'
           ui:autofocus: true
         namespace:
           title: Namespace
           type: string
+          default: reservas
           pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'
         port:
           title: Porta
@@ -41,19 +43,20 @@ spec:
         appsDomain:
           title: Dominio de apps do cluster
           type: string
+          default: __DOMAIN__  # o seed troca pelo dominio DESTE cluster
           description: >-
             O mesmo que o template 1 recebeu: o hostname da HTTPRoute e
             <nome>.<dominio>, e este template REESCREVE a HTTPRoute (e o peso
             dos backendRefs dela). Descubra com:
             oc get ingresses.config cluster -o jsonpath='{.spec.domain}'
           pattern: '^apps\.[a-z0-9.-]+$'
-          # SEM default, pelo mesmo motivo do template 1: um default fixo
-          # sobrevive a troca de cluster e gera uma rota Accepted=False com
-          # tudo verde no Argo. Campo obrigatorio vazio e um erro visivel.
+          # Default __DOMAIN__, renderizado pelo gitlab-seed.sh no GitLab deste
+          # cluster -- o mesmo raciocinio do template 1: nunca um valor fixo.
           ui:placeholder: apps.cluster-xxxxx.dyn.redhatworkshops.io
         repoUrl:
           title: Repositorio do servico
           type: string
+          default: __GITLAB_HOST__?owner=rhcl/apis&repo=reservas
           ui:field: RepoUrlPicker
           ui:options:
             # __GITLAB_HOST__ e substituido pelo gitlab-seed.sh, que espelha
@@ -118,7 +121,7 @@ spec:
             receberia ~50% so por existir um pod. Aqui a proporcao e declarada
             nos backendRefs da HTTPRoute (borda) e no VirtualService
             (leste-oeste), e independe de replicas.
-          default: 10
+          default: 25
 
   steps:
     - id: fetch

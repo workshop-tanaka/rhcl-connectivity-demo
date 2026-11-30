@@ -32,6 +32,7 @@ spec:
         name:
           title: Nome
           type: string
+          default: reservas
           description: >-
             Vira o nome do componente, do Deployment, do Service, da HTTPRoute e
             do primeiro rotulo do hostname. Um rotulo DNS, minusculo.
@@ -68,19 +69,21 @@ spec:
         appsDomain:
           title: Dominio de apps do cluster
           type: string
+          default: __DOMAIN__  # o seed troca pelo dominio DESTE cluster
           description: >-
             O hostname sera <nome>.<dominio>. Precisa casar com o listener do
             Gateway prod-web, que serve o wildcard *.apps.<cluster> -- e wildcard
             de Gateway API casa UM rotulo so, entao nada de subdominio extra.
             Descubra com: oc get ingresses.config cluster -o jsonpath='{.spec.domain}'
           pattern: '^apps\.[a-z0-9.-]+$'
-          # SEM default de proposito. Havia um fixo aqui (apps.cluster-w4xtj...)
-          # e ele sobrevivia a troca de cluster: o new-env.sh gera env/ e
-          # overlays/, mas nao toca em template. Quem aceitasse o default gerava
-          # um servico com hostname de OUTRO cluster -- a HTTPRoute ficava
-          # Accepted=False (NoMatchingListenerHostname) com tudo verde no Argo.
-          # Campo obrigatorio e vazio bloqueia o formulario, que e um erro
-          # visivel; default errado e uma falha silenciosa.
+          # O default e __DOMAIN__, e NAO um valor fixo. Havia um fixo aqui
+          # (apps.cluster-w4xtj...) e ele sobrevivia a troca de cluster: quem o
+          # aceitasse gerava um servico com hostname de OUTRO cluster -- a
+          # HTTPRoute ficava Accepted=False (NoMatchingListenerHostname) com
+          # tudo verde no Argo. O placeholder e trocado pelo gitlab-seed.sh ao
+          # espelhar o template no GitLab DESTE cluster, entao o default e
+          # sempre o dominio certo (pedido do autor, 2026-11-30: o formulario
+          # ja vem com os valores do guia).
           ui:placeholder: apps.cluster-xxxxx.dyn.redhatworkshops.io
         image:
           title: Imagem do container
@@ -195,6 +198,7 @@ spec:
         repoUrl:
           title: Destino no GitLab
           type: string
+          default: __GITLAB_HOST__?owner=rhcl/apis&repo=reservas
           ui:field: RepoUrlPicker
           ui:options:
             # __GITLAB_HOST__ e substituido pelo gitlab-seed.sh, que espelha
