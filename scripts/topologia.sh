@@ -56,7 +56,7 @@ def curto(n):
 gws = sorted((n for n in rot if tipo(n) == "Gateway" and ns(n) in meus), key=nome)
 if not gws:
     print("  (nenhum Gateway nos namespaces %s)" % " ".join(sorted(meus))); sys.exit(0)
-print("  so os seus namespaces: %s\n" % " ".join(sorted(meus)))
+print("  namespaces do recorte: %s\n" % " ".join(sorted(meus)))
 for g in gws:
     print("  Gateway %s" % curto(g))
     for p in policies(g): print("    <- %s" % p)
@@ -77,6 +77,6 @@ for g in gws:
         print("    gerado pelo operator no Gateway:")
         for e in ef: print("      EnvoyFilter %s" % e)
     print()
-print("  O mapa inteiro, com os Gateways da turma, e a Policy Topology da console:")
-print("  ela e a visao de quem opera o Connectivity Link do cluster.")
+print("  O mapa inteiro, com todo Gateway e toda policy do cluster, e a Policy")
+print("  Topology da console (Connectivity Link > Policy Topology).")
 '
