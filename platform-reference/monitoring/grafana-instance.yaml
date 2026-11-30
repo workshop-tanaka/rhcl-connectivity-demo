@@ -103,6 +103,14 @@ spec:
     security:
       admin_user: admin
       admin_password: admin
+    # O Grafana 13 sobe com um instalador em segundo plano que tenta ATUALIZAR
+    # os plugins de fabrica (prometheus 13.2.3 -> 13.3.0). O filesystem do pod
+    # e somente leitura: ele desregistra o plugin, a troca falha, e o
+    # datasource Thanos fica sem plugin -- todo dashboard diz "datasource nao
+    # encontrado" (os 10 clusters do lk8ss, 2026-11-30). Sem preinstall, os
+    # plugins sao os da imagem, e o prometheus da imagem basta.
+    plugins:
+      preinstall_disabled: "true"
   route:
     spec:
       tls:
