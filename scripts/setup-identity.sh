@@ -285,8 +285,20 @@ if c.get("attributes", {}).get("post.logout.redirect.uris") != volta:
     chama(adm + "/" + c["id"], "PUT", kc, c)
 url = "https://%s/realms/sso/protocol/openid-connect/logout?client_id=gitlab&post_logout_redirect_uri=%s" % (
     os.environ["KCH"], urllib.parse.quote(volta, safe=""))
-chama("https://%s/api/v4/application/settings" % os.environ["GLH"], "PUT",
-      {"PRIVATE-TOKEN": os.environ["GLT"]}, {"after_sign_out_path": url})
+import urllib.error
+cfg = {"after_sign_out_path": url}
+try:
+    chama("https://%s/api/v4/application/settings" % os.environ["GLH"], "PUT", {"PRIVATE-TOKEN": os.environ["GLT"]}, cfg)
+except urllib.error.HTTPError as e:
+    # Em 3 de 20 clusters (878wj, g8r9q, x69mw, 2026-12-01) o GitLab nasceu
+    # com ci_job_live_trace_enabled ligado SEM object storage -- estado que ele
+    # mesmo considera invalido, e por isso recusa QUALQUER PUT de settings com
+    # 400. Desligar volta ao padrao dos outros 17 e destrava a gravacao.
+    if e.code != 400 or "ci_job_live_trace_enabled" not in e.read().decode(errors="replace"):
+        raise
+    cfg["ci_job_live_trace_enabled"] = False
+    chama("https://%s/api/v4/application/settings" % os.environ["GLH"], "PUT", {"PRIVATE-TOKEN": os.environ["GLT"]}, cfg)
+    print("  ci_job_live_trace_enabled desligado: estava ligado sem object storage")
 PY
   then _ok "o Sign out do GitLab encerra tambem a sessao do Keycloak (troca de persona)"
   else _die "nao consegui ligar o Sign out do GitLab ao Keycloak"; fi
