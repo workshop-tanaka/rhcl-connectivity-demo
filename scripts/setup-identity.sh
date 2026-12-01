@@ -26,6 +26,7 @@
 #   bash scripts/setup-identity.sh realm     # só o Keycloak
 #   bash scripts/setup-identity.sh gitlab    # federa o GitLab (arriscado)
 #   bash scripts/setup-identity.sh sair      # o Sign out do GitLab encerra o Keycloak
+#   bash scripts/setup-identity.sh argo      # as personas leem as Applications (so leitura)
 #   bash scripts/setup-identity.sh --status  # o que está ligado onde
 set -euo pipefail
 
@@ -244,6 +245,38 @@ print(json.dumps({"spec":{"chart":{"version":os.environ["V"],"values":{"global":
   fi
   printf '\n'
   _log "teste ANTES de seguir: entre no GitLab como root (formulário local) e como uma persona (Red Hat SSO)"
+  exit 0
+fi
+
+# ----- argo: as personas leem as Applications do golden path ----------------
+# O Modulo 5 e feito como plat-eng, e a parte 5.6 manda abrir o Argo CD e
+# filtrar por 'reservas'. Mas a unica regra que valia para as personas era o
+# papel do projeto 'esteira' (esteira-seed.sh): logado como plat-eng, a tela
+# mostrava so o esteira-local, e a 'reservas' -- Synced, Healthy -- parecia
+# nao existir (878wj, 2026-12-01). Aqui: SO LEITURA (get de applications e de
+# logs) no projeto 'default', onde o ApplicationSet poe a reservas e os
+# travel-*. Sem sync, sem delete: quem aplica continua sendo o Git.
+if [[ "$_ETAPA" == "argo" ]]; then
+  _rb="$(oc get argocd openshift-gitops -n openshift-gitops -o jsonpath='{.spec.rbac.policy}' 2>/dev/null)" \
+    || _die "nao li o CR ArgoCD openshift-gitops"
+  _novo="$_rb"
+  for _l in "p, role:personas-leitura, applications, get, default/*, allow" \
+            "p, role:personas-leitura, logs, get, default/*, allow" \
+            "g, plat-eng, role:personas-leitura" \
+            "g, app-dev, role:personas-leitura"; do
+    grep -qxF "$_l" <<<"$_rb" || _novo="${_novo}${_novo:+
+}${_l}"
+  done
+  if [[ "$_novo" == "$_rb" ]]; then
+    _ok "Argo CD: plat-eng e app-dev ja leem as Applications do projeto default"
+  else
+    # sem xargs -I: no macOS ele recusa argumento acima de 255 bytes, e a
+    # policy com as quatro linhas passa disso
+    _patch="$(P="$_novo" python3 -c 'import json,os; print(json.dumps({"spec":{"rbac":{"policy":os.environ["P"]}}}))')"
+    oc patch argocd openshift-gitops -n openshift-gitops --type merge -p "$_patch" >/dev/null \
+      && _ok "Argo CD: plat-eng e app-dev leem as Applications do projeto default (so leitura)" \
+      || _die "nao consegui ajustar o RBAC do Argo"
+  fi
   exit 0
 fi
 
@@ -571,8 +604,8 @@ _rb="$(oc get argocd openshift-gitops -n openshift-gitops -o jsonpath='{.spec.rb
 if [[ "$_rb" != *"g, tanaka, role:admin"* ]]; then
   _rb="${_rb}${_rb:+
 }g, tanaka, role:admin"
-  P="$_rb" python3 -c 'import json,os; print(json.dumps({"spec":{"rbac":{"policy":os.environ["P"]}}}))' \
-    | xargs -0 -I{} oc patch argocd openshift-gitops -n openshift-gitops --type merge -p {} >/dev/null 2>&1 \
+  _patch="$(P="$_rb" python3 -c 'import json,os; print(json.dumps({"spec":{"rbac":{"policy":os.environ["P"]}}}))')"
+  oc patch argocd openshift-gitops -n openshift-gitops --type merge -p "$_patch" >/dev/null 2>&1 \
     && _ok "Argo CD: role:admin para tanaka" || _warn "nao consegui ajustar o RBAC do Argo"
 else
   _ok "Argo CD: role:admin ja concedido"

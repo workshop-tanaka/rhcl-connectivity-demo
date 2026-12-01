@@ -2296,12 +2296,14 @@ st_identity() {
     _cmd "bash scripts/setup-identity.sh realm"
     _cmd "bash scripts/setup-identity.sh gitlab"
     _cmd "bash scripts/setup-identity.sh sair"
+    _cmd "bash scripts/setup-identity.sh argo"
     return 0
   fi
 
   bash "${_here}/scripts/setup-identity.sh" realm  || _warn "a etapa 'realm' falhou"
   bash "${_here}/scripts/setup-identity.sh" gitlab || _warn "a etapa 'gitlab' falhou"
   bash "${_here}/scripts/setup-identity.sh" sair   || _warn "a etapa 'sair' falhou -- trocar de persona no GitLab vai pedir logout tambem no Keycloak"
+  bash "${_here}/scripts/setup-identity.sh" argo   || _warn "a etapa 'argo' falhou -- logado como plat-eng, o Argo CD so mostra a esteira"
   _ok "login unificado COMPLETO -- portal, OpenShift, Argo, GitLab, Dev Spaces, echo (OIDC), Sonar (SAML) e ACS (OIDC); admins locais ficam de break-glass"
 }
 
