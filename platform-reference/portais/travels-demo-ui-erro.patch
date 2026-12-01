@@ -1,0 +1,123 @@
+diff --git a/server.ts b/server.ts
+index ca7d68e..38c24f6 100644
+--- a/server.ts
++++ b/server.ts
+@@ -89,7 +89,14 @@ export function app(): express.Express {
+       console.log("GET_CITIES response.data", response.data)
+       res.send(response.data);
+     })
+-    .catch((error: any) => { console.log("GET_CITIES", error); });
++    .catch((error: any) => {
++      // Devolve ao navegador o codigo que a API mandou (429, 401, 403...).
++      // O original so registrava no log e nunca respondia: a chamada ficava
++      // pendurada ate o router desistir (504, ~30 s) e a tela nao dizia nada.
++      const status = (error.response && error.response.status) || 502;
++      console.log("GET_CITIES", status, error.message);
++      res.status(status).json({ status: status });
++    });
+ 
+   });
+ 
+@@ -105,7 +112,14 @@ export function app(): express.Express {
+         console.log("GET_DETAILS_FOR_CITY response.data", response.data)
+         res.send(response.data);
+       })
+-      .catch((error: any) => { console.log("GET_DETAILS_FOR_CITY", error); });
++      .catch((error: any) => {
++      // Devolve ao navegador o codigo que a API mandou (429, 401, 403...).
++      // O original so registrava no log e nunca respondia: a chamada ficava
++      // pendurada ate o router desistir (504, ~30 s) e a tela nao dizia nada.
++      const status = (error.response && error.response.status) || 502;
++      console.log("GET_DETAILS_FOR_CITY", status, error.message);
++      res.status(status).json({ status: status });
++    });
+   });
+ 
+ 
+diff --git a/src/app/reservation/reservation.component.html b/src/app/reservation/reservation.component.html
+index 83157b0..40311d8 100644
+--- a/src/app/reservation/reservation.component.html
++++ b/src/app/reservation/reservation.component.html
+@@ -1,4 +1,5 @@
+ <div class="portal-faixa faixa-{{portalId.travelId}}">Portal {{nomePortal()}}</div>
++<div class="portal-recusa" role="alert" *ngIf="erro">{{erro}}</div>
+ <div class="container maintxt bg-{{portalId.travelId}}">
+     <br><br><br>
+     <div class="slider-text ">
+diff --git a/src/app/reservation/reservation.component.ts b/src/app/reservation/reservation.component.ts
+index 233eade..c67f475 100644
+--- a/src/app/reservation/reservation.component.ts
++++ b/src/app/reservation/reservation.component.ts
+@@ -66,6 +66,9 @@ export class ReservationComponent implements OnInit {
+     });
+   }
+ 
++  // a recusa da API, quando a ultima chamada foi recusada (429, 401...)
++  get erro(): string { return this.travelsService.erro; }
++
+   nomePortal(): string {
+     const nomes: { [cor: string]: string } = { red: 'Vermelho', green: 'Verde', blue: 'Azul' };
+     return nomes[(this.portalId.travelId || '').trim()] || '';
+diff --git a/src/app/travels.service.ts b/src/app/travels.service.ts
+index 9f3ea13..99b47d9 100644
+--- a/src/app/travels.service.ts
++++ b/src/app/travels.service.ts
+@@ -1,7 +1,7 @@
+ import { Injectable } from "@angular/core";
+-import { Observable } from 'rxjs';
+-import { catchError } from 'rxjs/operators';
+-import { HttpClient } from '@angular/common/http';
++import { Observable, of } from 'rxjs';
++import { catchError, tap } from 'rxjs/operators';
++import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+ import { HandleError, HttpErrorHandler } from './http-error-handler.service';
+ import { CityDetails } from "./models/city-details.model";
+ import { City } from "./models/city.model";
+@@ -32,7 +32,8 @@ export class TravelsService {
+     console.log('fetchCities called')
+     return this.http.get<City>(GET_CITIES) 
+       .pipe(
+-        catchError(this.handleError('fetchCities', ''))
++        tap(() => { this.erro = ''; }),
++        catchError((e: HttpErrorResponse) => { this.registraErro(e); return of([]); })
+       );
+   }
+ 
+@@ -48,10 +49,26 @@ export class TravelsService {
+   fetchDetailsForCity(city:String): Observable<any> {
+     return this.http.get<CityDetails>(GET_DETAILS_FOR_CITY+"?city="+city) 
+       .pipe(
+-        catchError(this.handleError('fetchDetailsForCity', ''))
++        tap(() => { this.erro = ''; }),
++        catchError((e: HttpErrorResponse) => { this.registraErro(e); return of(''); })
+       );
+   }
+ 
++  // A ultima recusa da API, para a tela mostrar. Vazia quando a ultima
++  // chamada passou.
++  erro = '';
++
++  private registraErro(e: HttpErrorResponse) {
++    const hora = new Date().toLocaleTimeString('pt-BR');
++    if (e.status === 429) {
++      this.erro = `${hora} · 429 Too Many Requests: o plano deste portal atingiu o limite de chamadas. Tente de novo em alguns segundos.`;
++    } else if (e.status === 401 || e.status === 403) {
++      this.erro = `${hora} · ${e.status}: a API de viagens recusou a credencial deste portal.`;
++    } else {
++      this.erro = `${hora} · ${e.status || 'sem resposta'}: a API de viagens não respondeu como esperado.`;
++    }
++  }
++
+   
+ 
+ }
+diff --git a/src/styles.css b/src/styles.css
+index e857579..82b3893 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -36,3 +36,5 @@
+ .faixa-red { background: #c9190b; }
+ .faixa-green { background: #3e8635; }
+ .faixa-blue { background: #0066cc; }
++/* a recusa da API (429, 401...): o que antes so aparecia no log do portal */
++.portal-recusa { background: #fdf0e0; color: #7a3c00; border-left: 6px solid #f0ab00; padding: .6rem 1rem; font-weight: 600; }

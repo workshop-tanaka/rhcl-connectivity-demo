@@ -55,7 +55,15 @@ NS="parceiros"
 # <chave>', e nao mais na query string. Medido no user1 do mz8j7: os tres
 # portais listam 45 cidades e o log do portal mostra a URL sem a chave. A
 # imagem anterior (so com a cor) era a c3f0b6728c30...
-IMAGEM="quay.io/stanaka-redhat/travels-demo-ui@sha256:5158cfb5058bbce4d38046745f84610be19345abb7b143ef03b639d0e8228c91"
+# COM O PATCH DA RECUSA desde 2026-11-30 (platform-reference/portais/
+# travels-demo-ui-erro.patch): o servidor devolve ao navegador o codigo que a
+# API mandou, e o portal mostra uma faixa com o motivo ("429 Too Many
+# Requests: o plano deste portal atingiu o limite"). Antes o servidor so
+# registrava o 429 no log e nunca respondia: a tela ficava parada 30 s e
+# terminava num 504 do router, sem mensagem. Medido com o portal local contra o
+# 2bzrz: a faixa aparece em ~0,6 s. Tag recusa-20261130; a anterior (cor +
+# header) era a 5158cfb5058b...
+IMAGEM="quay.io/stanaka-redhat/travels-demo-ui@sha256:d26628c986d6b7bb33b374fd10d171bf7d06d13f01a7d72b38b05b40a8fc2453"
 
 if [[ -t 1 ]]; then
   _BLD=$'\033[1m'; _RST=$'\033[0m'; _GRN=$'\033[32m'; _YEL=$'\033[33m'; _DIM=$'\033[2m'
