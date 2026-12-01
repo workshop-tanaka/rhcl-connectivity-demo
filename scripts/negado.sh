@@ -5,13 +5,15 @@
 # pede que voce APOSTE antes de rodar. A aposta errada ensina mais que a
 # saida certa lida em silencio.
 #
-# Ao final voce consegue olhar uma recusa e dizer em qual das seis estacoes
-# ela parou -- e, mais util no dia a dia, quais estacoes ja pode DESCARTAR.
+# Ao final voce consegue olhar uma recusa e dizer em qual estacao ela parou --
+# e, mais util no dia a dia, quais estacoes ja pode DESCARTAR. As cinco
+# primeiras sao da BORDA (Connectivity Link); a sexta e de DENTRO (Service
+# Mesh) e so faz sentido depois do modulo 2.
 #
 # Nao e preciso conhecer os produtos de antemao: cada estacao explica o que
 # esta acontecendo, e a pagina do workshop traz os links da documentacao.
 #
-# NAO MUDA ESTADO. As seis recusas ja existem neste ambiente ou nascem de uma
+# NAO MUDA ESTADO. As recusas ja existem neste ambiente ou nascem de uma
 # chamada mal formada; nenhuma configuracao e criada, alterada ou removida. A
 # unica marca que fica e a cota consumida na estacao 4 -- se for refazer o
 # modulo 2 hoje, rode antes: bash scripts/demo.sh reset
@@ -22,13 +24,14 @@
 #   2  sem Route publicada .... 503                 parou no router do OpenShift
 #   3  credencial recusada .... 401 + o motivo      a AuthPolicy do Gateway
 #   4  cota estourada ......... 429 mudo            o plano contratado decidiu
-#   5  recusa interna ......... 403 RBAC            um servico recusou o outro
-#   6  a regra nao valia ...... Enforced=False      o que voce leu nao decide
+#   5  a regra nao valia ...... Enforced=False      o que voce leu nao decide
+#   6  recusa interna ......... 403 RBAC            um servico recusou o outro (Service Mesh)
 #
 # Uso:
-#   bash scripts/negado.sh              # as seis, guiadas
-#   bash scripts/negado.sh 3            # so uma estacao
-#   bash scripts/negado.sh sorteia      # sorteia uma; voce diagnostica ('desafio' tambem vale)
+#   bash scripts/negado.sh              # as cinco da borda, guiadas
+#   bash scripts/negado.sh 3            # so uma estacao (6 = a do Service Mesh)
+#   bash scripts/negado.sh sorteia      # sorteia uma das cinco; voce diagnostica
+#   bash scripts/negado.sh sorteia 6    # sorteia entre as seis (parte mista)
 #   bash scripts/negado.sh tabela       # a cola, para levar embora
 set -uo pipefail
 # O NEGA-TUDO que vale para a rota: o do Gateway proprio (modo de sempre) ou
@@ -172,60 +175,7 @@ e4() {
 
 # ------------------------------------------------------------------- 5
 e5() {
-  _est 5 "passou pelo Gateway, e um servico recusou o outro"
-  _aposta "A chamada de fora responde 200. Uma parte da tela fica vazia."
-  local p; p="$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
-  [[ -n "$p" ]] || { _warn "sem o servico travels de pe; pulando"; return 0; }
-  _nota "A aplicacao de viagens e feita de varios servicos que se chamam entre"
-  _nota "si. Vamos entrar em um deles e chamar outro, por dentro."
-  _cmd "de dentro do servico 'travels', chamar o servico 'discounts'"
-  _res "HTTP=$(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 -o /dev/null -w '%{http_code}' http://discounts:8000/ 2>/dev/null)   corpo: $(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 http://discounts:8000/ 2>/dev/null | head -c 60)"
-  local p2; p2="$(oc get pods -n travel-agency -l app=cars --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
-  if [[ -n "$p2" ]]; then
-    _cmd "a MESMA chamada, agora de dentro do servico 'cars'"
-    _res "HTTP=$(oc exec -n travel-agency "$p2" -c cars -- curl -s -m 6 -o /dev/null -w '%{http_code}' http://discounts:8000/ 2>/dev/null)"
-  fi
-  # SEM SERVICE MESH NAO HA ESTA ESTACAO. Na sessao so de Connectivity Link os
-  # pods nao tem sidecar e ninguem confere quem chama quem la dentro. Medido no
-  # cqfs4 em 2026-10-09: os dois servicos recebiam o mesmo 404 da aplicacao, e
-  # o texto abaixo dizia "respostas diferentes" e "foi o sidecar". A estacao
-  # continua no numero 5, para a cola valer igual nas duas sessoes, e passa a
-  # dizer o que este ambiente mostra de verdade.
-  if ! _tem_sidecar "$p"; then
-    _nota ""
-    _nota "Os dois foram ATENDIDOS: o 404 e a aplicacao dizendo 'nao tenho essa"
-    _nota "pagina'. Ninguem perguntou quem estava chamando."
-    _nota ""
-    _nota "Este ambiente nao tem Service Mesh. Passada a borda, qualquer servico"
-    _nota "fala com qualquer outro, e uma recusa NAO nasce aqui dentro."
-    _nota ""
-    _nota "Com Service Mesh, cada servico ganha um sidecar que confere a"
-    _nota "identidade de quem chama. A segunda chamada voltaria 403, com"
-    _nota "'RBAC: access denied' no corpo -- e essa seria a estacao 5."
-    _nota ""
-    _nota "O QUE DESCARTAR, neste ambiente: a estacao inteira. Um 403 aqui so"
-    _nota "pode ter vindo da borda ou da propria aplicacao."
-    return 0
-  fi
-  _nota ""
-  _nota "Mesmo destino, respostas diferentes -- e a diferenca e QUEM chamou."
-  _nota ""
-  _nota "Quem recusou nao foi a aplicacao nem o Gateway: foi o sidecar -- o proxy"
-  _nota "que acompanha cada servico e inspeciona o que entra e sai dele. Ele"
-  _nota "verifica a identidade de quem chama antes de deixar passar. A frase"
-  _nota "'RBAC: access denied' no corpo e a assinatura dessa recusa."
-  _nota ""
-  _nota "E o 404 do outro lado e BOA noticia: so quem foi atendido pode responder"
-  _nota "'nao tenho essa pagina'. Quem e recusado nunca chega a existir para o"
-  _nota "servico do outro lado."
-  _nota ""
-  _nota "O QUE DESCARTAR: toda a entrada. Um 403 sem x-ext-auth-reason nao veio"
-  _nota "do Gateway -- veio de dentro, do sidecar."
-}
-
-# ------------------------------------------------------------------- 6
-e6() {
-  _est 6 "a regra que voce esta lendo nao e a que vale"
+  _est 5 "a regra que voce esta lendo nao e a que vale"
   _aposta "Voce abre a configuracao, ela esta correta -- e nao e obedecida."
   _cmd "oc get authpolicy ${DENY_NOME} -n ${DENY_NS} (o status)"
   oc get authpolicy "$DENY_NOME" -n "$DENY_NS" \
@@ -248,6 +198,60 @@ e6() {
   _nota "confirme que a regra que voce leu esta valendo."
 }
 
+# ------------------------------------------------------------------- 6
+e6() {
+  _est 6 "passou pelo Gateway, e um servico recusou o outro"
+  _aposta "A chamada de fora responde 200. Uma parte da tela fica vazia."
+  local p; p="$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
+  [[ -n "$p" ]] || { _warn "sem o servico travels de pe; pulando"; return 0; }
+  _nota "A aplicacao de viagens e feita de varios servicos que se chamam entre"
+  _nota "si. Vamos entrar em um deles e chamar outro, por dentro."
+  _cmd "de dentro do servico 'travels', chamar o servico 'discounts'"
+  _res "HTTP=$(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 -o /dev/null -w '%{http_code}' http://discounts:8000/ 2>/dev/null)   corpo: $(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 http://discounts:8000/ 2>/dev/null | head -c 60)"
+  local p2; p2="$(oc get pods -n travel-agency -l app=cars --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
+  if [[ -n "$p2" ]]; then
+    _cmd "a MESMA chamada, agora de dentro do servico 'cars'"
+    _res "HTTP=$(oc exec -n travel-agency "$p2" -c cars -- curl -s -m 6 -o /dev/null -w '%{http_code}' http://discounts:8000/ 2>/dev/null)"
+  fi
+  # SEM SERVICE MESH NAO HA ESTA ESTACAO. Na sessao so de Connectivity Link os
+  # pods nao tem sidecar e ninguem confere quem chama quem la dentro. Medido no
+  # cqfs4 em 2026-10-09: os dois servicos recebiam o mesmo 404 da aplicacao, e
+  # o texto abaixo dizia "respostas diferentes" e "foi o sidecar". Desde
+  # 2026-12-01 ela e a ULTIMA (6): as cinco primeiras sao da borda e fecham a
+  # parte de Connectivity Link do modulo 3; esta mora na parte mista, que pede
+  # o modulo 2.
+  if ! _tem_sidecar "$p"; then
+    _nota ""
+    _nota "Os dois foram ATENDIDOS: o 404 e a aplicacao dizendo 'nao tenho essa"
+    _nota "pagina'. Ninguem perguntou quem estava chamando."
+    _nota ""
+    _nota "Este ambiente nao tem Service Mesh. Passada a borda, qualquer servico"
+    _nota "fala com qualquer outro, e uma recusa NAO nasce aqui dentro."
+    _nota ""
+    _nota "Com Service Mesh, cada servico ganha um sidecar que confere a"
+    _nota "identidade de quem chama. A segunda chamada voltaria 403, com"
+    _nota "'RBAC: access denied' no corpo -- e essa seria a estacao 6."
+    _nota ""
+    _nota "O QUE DESCARTAR, neste ambiente: a estacao inteira. Um 403 aqui so"
+    _nota "pode ter vindo da borda ou da propria aplicacao."
+    return 0
+  fi
+  _nota ""
+  _nota "Mesmo destino, respostas diferentes -- e a diferenca e QUEM chamou."
+  _nota ""
+  _nota "Quem recusou nao foi a aplicacao nem o Gateway: foi o sidecar -- o proxy"
+  _nota "que acompanha cada servico e inspeciona o que entra e sai dele. Ele"
+  _nota "verifica a identidade de quem chama antes de deixar passar. A frase"
+  _nota "'RBAC: access denied' no corpo e a assinatura dessa recusa."
+  _nota ""
+  _nota "E o 404 do outro lado e BOA noticia: so quem foi atendido pode responder"
+  _nota "'nao tenho essa pagina'. Quem e recusado nunca chega a existir para o"
+  _nota "servico do outro lado."
+  _nota ""
+  _nota "O QUE DESCARTAR: toda a entrada. Um 403 sem x-ext-auth-reason nao veio"
+  _nota "do Gateway -- veio de dentro, do sidecar."
+}
+
 tabela() {
   cat <<'EOF'
 
@@ -260,14 +264,16 @@ tabela() {
   | 503 sem x-ext-auth-reason | 2 sem Route publicada     | Gateway, policies, app   |
   | 401 + x-ext-auth-reason   | 3 AuthPolicy recusou      | DNS, Route, Gateway      |
   | 429 sem cabecalho nenhum  | 4 cota do plano           | a credencial e valida    |
-  | 403 RBAC: access denied   | 5 sidecar recusou         | toda a borda             |
-  | comportamento != config   | 6 policy sobreposta       | confirme ANTES do resto  |
+  | comportamento != config   | 5 policy sobreposta       | confirme ANTES do resto  |
+  +---------------------------+---------------------------+--------------------------+
+  | com Service Mesh (modulo 2):                                                     |
+  | 403 RBAC: access denied   | 6 sidecar recusou         | toda a borda             |
   +---------------------------+---------------------------+--------------------------+
 
   As duas perguntas que resolvem a maioria dos chamados:
 
-    1. "me mande os cabecalhos da resposta"   -> separa 1,2,3,4 e 5 na hora
-    2. "a policy que voce leu esta Enforced?" -> separa a estacao 6, que
+    1. "me mande os cabecalhos da resposta"   -> separa 1,2,3,4 (e 6) na hora
+    2. "a policy que voce leu esta Enforced?" -> separa a estacao 5, que
        contradiz a configuracao e por isso engana mais
 
   O que esta plataforma NAO responde hoje (medido em 2026-09-20, nao suposto):
@@ -279,11 +285,12 @@ tabela() {
 EOF
 }
 
-sorteia() {
-  local n; n=$(( (RANDOM % 6) + 1 ))
-  # sem Service Mesh a estacao 5 nao produz recusa: nao ha o que diagnosticar
-  if [[ $n -eq 5 ]] && ! _tem_sidecar "$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"; then n=4; fi
-  printf '\n  %sSORTEIO — uma das seis estacoes%s\n' "$_BLD$_CYA" "$_RST"
+sorteia() { # [6] -- com 6, inclui a estacao do Service Mesh
+  local max=5; [[ "${1:-}" == 6 ]] && max=6
+  local n; n=$(( (RANDOM % max) + 1 ))
+  # sem Service Mesh a estacao 6 nao produz recusa: nao ha o que diagnosticar
+  if [[ $n -eq 6 ]] && ! _tem_sidecar "$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"; then n=4; fi
+  printf '\n  %sSORTEIO — uma das %s estacoes%s\n' "$_BLD$_CYA" "$max" "$_RST"
   _nota "Voce ve so o sintoma. Diga onde parou. Nada muda de estado."
   case $n in
     1) _cmd "curl https://api-que-nao-existe.exemplo.invalid/travels"
@@ -298,17 +305,17 @@ sorteia() {
        printf '    → '; local i; for i in $(seq 8); do curl -sk -o /dev/null -m 15 -w '%{http_code} ' -H "Authorization: APIKEY ${k}" "https://${API}/travels"; done; echo
        curl -sk -m 20 -D- -o /dev/null -H "Authorization: APIKEY ${k}" "https://${API}/travels" 2>/dev/null \
          | grep -iE '^(HTTP/|x-ratelimit|retry-after)' | sed 's/^/    → /' ;;
-    5) local p; p="$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
+    6) local p; p="$(oc get pods -n travel-agency -l app=travels --no-headers 2>/dev/null | awk 'NR==1{print $1}')"
        _cmd "uma chamada de um servico para outro, por dentro"
        printf '    → HTTP=%s  corpo: %s\n' \
          "$(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 -o /dev/null -w '%{http_code}' http://discounts:8000/ 2>/dev/null)" \
          "$(oc exec -n travel-agency "$p" -c travels -- curl -s -m 6 http://discounts:8000/ 2>/dev/null | head -c 40)" ;;
-    6) _cmd "o status de uma AuthPolicy"
+    5) _cmd "o status de uma AuthPolicy"
        oc get authpolicy "$DENY_NOME" -n "$DENY_NS" \
          -o jsonpath='{range .status.conditions[*]}    → {.type}={.status}  {.message}{"\n"}{end}' 2>/dev/null | cut -c1-140 ;;
   esac
   if [[ -t 0 ]]; then
-    printf '\n    %squal estacao (1-6)?%s ' "$_CYA" "$_RST"; read -r r || true
+    printf '\n    %squal estacao (1-%s)?%s ' "$_CYA" "$max" "$_RST"; read -r r || true
     if [[ "${r:-}" == "$n" ]]; then printf '    %sacertou: estacao %s%s\n' "$_GRN" "$n" "$_RST"
     else printf '    %sera a estacao %s%s -- reveja com: bash scripts/negado.sh %s\n' "$_YEL" "$n" "$_RST" "$n"; fi
   else
@@ -318,8 +325,8 @@ sorteia() {
 
 case "${1:-tudo}" in
   1|2|3|4|5|6) "e$1" ;;
-  sorteia|desafio) sorteia ;;
+  sorteia|desafio) sorteia "${2:-}" ;;
   tabela)  tabela ;;
-  tudo)    e1; e2; e3; e4; e5; e6; tabela ;;
-  *) echo "uso: bash scripts/negado.sh [tudo|1..6|sorteia|tabela]" >&2; exit 1 ;;
+  tudo)    e1; e2; e3; e4; e5; tabela ;;
+  *) echo "uso: bash scripts/negado.sh [tudo|1..6|sorteia [6]|tabela]" >&2; exit 1 ;;
 esac

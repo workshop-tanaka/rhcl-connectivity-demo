@@ -162,7 +162,7 @@ Passos extras, fora do default (cada um roda sozinho):
              limite -- e a sobreposicao de policies acontecendo na sua rota
   papeis   Quem pode o que -- as duas personas do Gateway API (6 min)
   negado   Onde a requisicao morreu                   (8 min, roda sozinho)
-             seis estacoes com a assinatura de cada uma, e o que cada sintoma
+             cinco estacoes da borda (e uma sexta, do Service Mesh) com a assinatura de cada uma, e o que cada sintoma
              ja permite DESCARTAR. Tem modo sorteio: sorteia uma e voce
              diagnostica. Nao muda estado.
   auditoria  Quatro perguntas, quatro fontes             (6 min, depois de papeis)
@@ -1293,7 +1293,8 @@ step_exposta() {
 step_negado() {
   _title "Onde a requisicao morreu" "8 min"
   _quem "Operacao e Suporte -- e quem atende o cliente que diz 'nao consigo acessar'"
-  _why "Seis lugares onde uma chamada pode morrer, e a assinatura de cada um."
+  _why "Cinco lugares da borda onde uma chamada pode morrer, e a assinatura de"
+  _why "cada um. A sexta estacao, de dentro do Service Mesh: negado.sh 6."
   _why "Nao e um passo para assistir: cada estacao pede uma APOSTA antes de"
   _why "rodar, e a aposta errada ensina mais que a saida certa lida calada."
   _why ""
@@ -1301,7 +1302,7 @@ step_negado() {
   _why "401 ja prova que o nome resolveu, o endereco esta publicado, a API"
   _why "esta de pe e a regra esta valendo. Metade do quadro cai num cabecalho."
   _why ""
-  _why "Nao muda estado: as seis recusas ou ja existem no ambiente, ou nascem"
+  _why "Nao muda estado: as recusas ou ja existem no ambiente, ou nascem"
   _why "de uma chamada mal formada. A unica marca e a cota que a estacao 4"
   _why "consome do plano gratuito."
   _pause || return 0
