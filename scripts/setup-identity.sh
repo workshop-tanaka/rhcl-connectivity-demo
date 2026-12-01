@@ -25,6 +25,7 @@
 # Uso:
 #   bash scripts/setup-identity.sh realm     # só o Keycloak
 #   bash scripts/setup-identity.sh gitlab    # federa o GitLab (arriscado)
+#   bash scripts/setup-identity.sh sair      # o Sign out do GitLab encerra o Keycloak
 #   bash scripts/setup-identity.sh --status  # o que está ligado onde
 set -euo pipefail
 
@@ -243,6 +244,52 @@ print(json.dumps({"spec":{"chart":{"version":os.environ["V"],"values":{"global":
   fi
   printf '\n'
   _log "teste ANTES de seguir: entre no GitLab como root (formulário local) e como uma persona (Red Hat SSO)"
+  exit 0
+fi
+
+# ----- sair: o Sign out do GitLab encerra tambem a sessao do Keycloak ---------
+# Sem isto, o Sign out do GitLab derruba so a sessao DELE: o Keycloak lembra o
+# login, e o botao da tela de entrada devolve o MESMO usuario sem pedir senha.
+# Trocar de persona -- o Modulo 5 pede, quem pede nao e quem aprova -- ficava
+# impossivel sem abrir a URL de logout do Keycloak a mao (visto no 2bzrz em
+# 2026-12-01). O modo turma ja fazia isto em gitlab-turma.sh login; o modo
+# dedicado nao. Etapa leve e idempotente: nao toca no CR nem reinicia nada.
+if [[ "$_ETAPA" == "sair" ]]; then
+  _gltok="$(oc get secret golden-path-gitlab-token -n openshift-gitops -o jsonpath='{.data.token}' 2>/dev/null | base64 -d)"
+  _ADM_U="$(oc get secret keycloak-initial-admin -n "$KC_NS" -o jsonpath='{.data.username}' 2>/dev/null | base64 -d)"
+  _ADM_P="$(oc get secret keycloak-initial-admin -n "$KC_NS" -o jsonpath='{.data.password}' 2>/dev/null | base64 -d)"
+  [[ -n "$_gltok" && -n "$_ADM_U" && -n "$_ADM_P" ]] || _die "faltou o token do GitLab (golden-path-gitlab-token) ou a credencial do Keycloak"
+  # a senha vai por stdin, e nao na linha de comando
+  _TOKEN="$(printf '%s' "$_ADM_P" | curl -s -m 20 -d client_id=admin-cli -d grant_type=password \
+    --data-urlencode "username=${_ADM_U}" --data-urlencode password@- \
+    "https://${KC_HOST}/realms/master/protocol/openid-connect/token" 2>/dev/null \
+    | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
+  [[ -n "$_TOKEN" ]] || _die "não consegui autenticar na API do Keycloak"
+  if KTOK="$_TOKEN" KCH="$KC_HOST" GLH="$GITLAB_HOST" GLT="$_gltok" python3 - <<'PY'
+import os, json, ssl, urllib.request, urllib.parse
+# as rotas de apps tem certificado publico: a verificacao fica ligada
+CTX = ssl.create_default_context()
+def chama(url, metodo, cab, corpo=None):
+    r = urllib.request.Request(url, method=metodo, headers=dict(cab, **{"Content-Type": "application/json"}),
+                               data=json.dumps(corpo).encode() if corpo is not None else None)
+    with urllib.request.urlopen(r, context=CTX, timeout=30) as x:
+        raw = x.read(); return json.loads(raw) if raw else None
+kc = {"Authorization": "Bearer " + os.environ["KTOK"]}
+adm = "https://%s/admin/realms/sso/clients" % os.environ["KCH"]
+c = chama(adm + "?clientId=gitlab", "GET", kc)
+if not c: raise SystemExit("client gitlab ausente no realm sso")
+c = c[0]
+volta = "https://%s/users/sign_in" % os.environ["GLH"]
+if c.get("attributes", {}).get("post.logout.redirect.uris") != volta:
+    c.setdefault("attributes", {})["post.logout.redirect.uris"] = volta
+    chama(adm + "/" + c["id"], "PUT", kc, c)
+url = "https://%s/realms/sso/protocol/openid-connect/logout?client_id=gitlab&post_logout_redirect_uri=%s" % (
+    os.environ["KCH"], urllib.parse.quote(volta, safe=""))
+chama("https://%s/api/v4/application/settings" % os.environ["GLH"], "PUT",
+      {"PRIVATE-TOKEN": os.environ["GLT"]}, {"after_sign_out_path": url})
+PY
+  then _ok "o Sign out do GitLab encerra tambem a sessao do Keycloak (troca de persona)"
+  else _die "nao consegui ligar o Sign out do GitLab ao Keycloak"; fi
   exit 0
 fi
 
