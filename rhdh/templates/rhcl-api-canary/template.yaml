@@ -46,7 +46,7 @@ spec:
           default: __DOMAIN__  # o seed troca pelo dominio DESTE cluster
           description: >-
             O mesmo que o template 1 recebeu: o hostname da HTTPRoute e
-            <nome>.<dominio>, e este template REESCREVE a HTTPRoute (e o peso
+            NOME.DOMINIO, e este template REESCREVE a HTTPRoute (e o peso
             dos backendRefs dela). Descubra com:
             oc get ingresses.config cluster -o jsonpath='{.spec.domain}'
           pattern: '^apps\.[a-z0-9.-]+$'

@@ -97,7 +97,7 @@ spec:
           type: string
           default: rhcl
           description: >-
-            A imagem vai para <quay>/<org>/<nome>. O robot de push precisa ter
+            A imagem vai para QUAY/ORG/NOME. O robot de push precisa ter
             permissão nesse repositório — veja o README do projeto gerado.
 
     - title: Repositório

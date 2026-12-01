@@ -954,7 +954,13 @@ if root_id and root_id != -1:
             with open(full, "rb") as fh:
                 raw = fh.read()
             if rel.startswith("rhdh/templates/") and rel.endswith(".yaml"):
-                raw = raw.replace(b"__GITLAB_HOST__", HOST.encode())
+                # Os dois placeholders, e nao so o do GitLab: desde 2026-11-30
+                # o default do campo de dominio dos templates 1 e 3 e
+                # __DOMAIN__, e so o host era trocado -- o formulario abria com
+                # '__DOMAIN__' literal em 20 clusters (878wj, 2026-12-01).
+                dominio = APPS_DOMAIN or (HOST.split(".", 1)[1] if "." in HOST else HOST)
+                raw = (raw.replace(b"__GITLAB_HOST__", HOST.encode())
+                          .replace(b"__DOMAIN__", dominio.encode()))
             if rem.get(rel) == git_blob_sha(raw):
                 iguais += 1; continue
             acoes.append({"action": "update" if rel in rem else "create",

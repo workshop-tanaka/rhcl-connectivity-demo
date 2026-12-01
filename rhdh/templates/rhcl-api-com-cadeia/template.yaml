@@ -88,8 +88,8 @@ spec:
           title: Dominio de apps do cluster
           type: string
           description: >-
-            O hostname sera <nome>.<dominio>. Precisa casar com o listener do
-            Gateway prod-web, que serve o wildcard *.apps.<cluster> -- e wildcard
+            O hostname sera NOME.DOMINIO. Precisa casar com o listener do
+            Gateway prod-web, que serve o wildcard *.apps.CLUSTER -- e wildcard
             de Gateway API casa UM rotulo so, entao nada de subdominio extra.
             Descubra com: oc get ingresses.config cluster -o jsonpath='{.spec.domain}'
           pattern: '^apps\.[a-z0-9.-]+$'
@@ -115,7 +115,7 @@ spec:
           type: string
           default: rhcl
           description: >-
-            A imagem vai para <quay-do-cluster>/<org>/<nome>. Nao ha campo de
+            A imagem vai para QUAY-DO-CLUSTER/ORG/NOME. Nao ha campo de
             imagem: quem a produz e a pipeline do proprio repositorio. O robot
             de push precisa de write no repositorio novo -- ver o README do
             projeto gerado.
@@ -170,7 +170,7 @@ spec:
           type: string
           description: >-
             Primeiro label do selector da AuthPolicy. O segundo e sempre
-            devportal.kuadrant.io/apiproduct=<nome>, e e ele que impede que a
+            devportal.kuadrant.io/apiproduct=NOME, e e ele que impede que a
             chave de outro produto abra esta API.
           default: partner
 

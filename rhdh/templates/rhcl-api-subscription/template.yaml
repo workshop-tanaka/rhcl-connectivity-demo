@@ -104,7 +104,7 @@ spec:
           description: >-
             Precisa existir no PlanPolicy da rota. Tier inexistente deixa o
             pedido preso em Pending sem explicacao obvia. Veja os tiers
-            publicados em: oc get apiproduct <nome> -n <ns>
+            publicados em: oc get apiproduct NOME -n NS
             -o jsonpath='{.status.discoveredPlans[*].tier}'
           default: free
         useCase:
